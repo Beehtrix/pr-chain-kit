@@ -25,6 +25,9 @@ a clone use `python3 -B bin/pr-chain ...`. Every project-specific value lives in
 | Worktree cleanup for non-chain lanes | `bin/worktree-janitor` |
 | Design history and known weak spots | `docs/design.md` |
 
+`[accounts] checks` is a TOML string list, so names containing commas stay intact. The chain passes that list to
+agent-kit as a `json:`-prefixed JSON array in `KIT_CHECKS`; existing comma-separated `KIT_CHECKS` values remain supported.
+
 ## Stage order
 
 0. Carry before review. A new run first looks for an earlier audit or addendum PASS of this PR with no

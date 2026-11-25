@@ -104,7 +104,14 @@ class Cfg:
         self.trusted = tuple(acc.get("trusted", []))
         self.merger = env.get("KIT_MERGER") or acc.get("merger", "")
         self.approver_of = dict(acc.get("approver_of", {}))
-        self.checks = tuple(c.strip() for c in (env.get("KIT_CHECKS") or ",".join(acc.get("checks", []))).split(",") if c.strip())
+        raw_checks = env.get("KIT_CHECKS")
+        if raw_checks:
+            if raw_checks.startswith("json:"):
+                self.checks = tuple(json.loads(raw_checks[5:]))
+            else:
+                self.checks = tuple(c.strip() for c in raw_checks.split(",") if c.strip())
+        else:
+            self.checks = tuple(acc.get("checks", []))
 
         if standalone:
             self.work_configured = _p(paths.get("work") or str(state_home() / "work"), near, fallback)  # what the file says, before any KIT_WORK override
@@ -262,7 +269,7 @@ def kit_env_defaults():
         return
     for k, v in (("KIT_REPO", CFG.slug), ("KIT_CHECKOUT", str(CFG.checkout)),
                  ("KIT_PYTHON", str(CFG.python)), ("KIT_MERGER", CFG.merger),
-                 ("KIT_CHECKS", ",".join(CFG.checks)),
+                 ("KIT_CHECKS", "json:" + json.dumps(CFG.checks)),
                  # the fold worktree sits beside the stage worktrees, inside the same root (not agent-kit's ~/wt default)
                  ("KIT_TRAIN", str(CFG.train))):
         if v:
