@@ -222,7 +222,7 @@ def config_state():
             "commands": commands, "labels": labels, "profiles": profiles,
             "named": {n: {"cmd": c, "uses": dict(zip(("stages", "profiles"), command_uses(n)))}
                       for n, c in sorted(read_commands().items())},
-            "threads": read_threads(), "prs_at_once": read_prs_at_once(), "build_issues": not NO_BUILD.exists(),
+            "threads": read_threads(), "prs_at_once": read_prs_at_once(), "build_issues": not NO_BUILD.exists(), "land_mode": CONF.land_mode,
             "running": {"chains": len(chains), "agents": agents, "loop_cmd": loop_cmd, "chain_cmds": chains}}
 
 
