@@ -137,7 +137,7 @@ def set_enabled(enabled: bool) -> None:
         with os.fdopen(fd, "w") as out:
             out.write("[updates]\nenabled = " + str(enabled).lower() + "\n")
         return
-    original = path.read_text()
+    original = path.read_text(encoding="utf-8")
     table = re.search(r"(?m)^\[updates\]\s*$", original)
     value = f"enabled = {str(enabled).lower()}"
     if table:
@@ -156,7 +156,7 @@ def set_enabled(enabled: bool) -> None:
     import tomllib
     tomllib.loads(updated)
     tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
-    tmp.write_text(updated)
+    tmp.write_text(updated, encoding="utf-8")
     os.chmod(tmp, stat.S_IMODE(path.stat().st_mode))
     os.replace(tmp, path)
 

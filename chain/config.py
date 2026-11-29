@@ -203,7 +203,7 @@ def configure_standalone() -> Cfg:
     CFG_PATH = _cfg_path()
     if os.environ.get("PR_CHAIN_CONFIG") and not CFG_PATH.exists():
         raise SystemExit(f"PR_CHAIN_CONFIG points at {CFG_PATH}, which does not exist")
-    data = tomllib.loads(CFG_PATH.read_text()) if CFG_PATH.exists() else {}
+    data = tomllib.loads(CFG_PATH.read_text(encoding="utf-8")) if CFG_PATH.exists() else {}
     CFG.load(data, env=dict(os.environ), near=CFG_PATH.parent, fallback=ROOT)
     FLOW_FILE = Path(os.environ.get("PR_CHAIN_FLOW") or CHAIN_DIR / "flow.json")  # PR_CHAIN_FLOW: try a variant
     # Prompt edits (board Save Prompt) go beside the config, so an installed kit keeps them across upgrades and a prompt
@@ -243,8 +243,8 @@ def updates_enabled() -> bool:
     if CFG_PATH is None or not CFG_PATH.is_file():
         return False
     try:
-        return bool(tomllib.loads(CFG_PATH.read_text()).get("updates", {}).get("enabled", False))
-    except (OSError, tomllib.TOMLDecodeError):
+        return bool(tomllib.loads(CFG_PATH.read_text(encoding="utf-8")).get("updates", {}).get("enabled", False))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
         return False
 
 
