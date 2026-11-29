@@ -411,6 +411,17 @@ def loop_restart_target(root: Path | None, release: Path, *, idle: bool) -> Path
     return selected if selected != release.resolve() else None
 
 
+def launch_if_current(root: Path, release: Path, launch):
+    """Serialize a loop's final release check and process launch with update activation."""
+    lock_path = root / "state" / "update.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if (root / "current").resolve() != release.resolve():
+            return None
+        return launch()
+
+
 def status(root: Path) -> dict:
     root = _managed_root(root)
     lock_path = root / "state" / "update.lock"

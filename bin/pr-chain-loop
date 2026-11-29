@@ -110,6 +110,20 @@ def spawn_logged(log, *args):
     return p, pos
 
 
+def spawn_logged_current(log, *args):
+    if UPDATE_ROOT is None:
+        return spawn_logged(log, *args)
+    result = UPDATE_MODULE.launch_if_current(
+        UPDATE_ROOT, UPDATE_RELEASE, lambda: spawn_logged(log, *args)
+    )
+    if result is None:
+        selected = (UPDATE_ROOT / "current").resolve()
+        say(f"release changed before launch; restarting loop on {selected.name}")
+        os.execv(sys.executable, [sys.executable, "-B", str(selected / "bin" / "pr-chain-loop")])
+        raise RuntimeError("loop restart returned unexpectedly")
+    return result
+
+
 def last_result(log, pos):
     """The last RESULT line a run wrote after `pos` in its log, or None."""
     try:
@@ -202,7 +216,7 @@ def main():
         # and lands each PR under that PR's claim. It used to wait for every chain to end, so approvals sat for hours (11-14).
         if "resume" not in running and time.time() - last_resume > 180:
             log = WORK / "logs" / "resume.log"
-            p, pos = spawn_logged(log, "resume")
+            p, pos = spawn_logged_current(log, "resume")
             running["resume"] = [p, log, pos]
             last_resume = time.time()
         started = []
@@ -217,7 +231,7 @@ def main():
             tries[target].append(time.time())
             log = WORK / "logs" / f"run-{target}.log"
             say(f"next PR #{target} (chain {n_out + 1}/{limit}; output: {log})")
-            p, pos = spawn_logged(log, "run", str(target), "--land")
+            p, pos = spawn_logged_current(log, "run", str(target), "--land")
             running[target] = [p, log, pos]
             started.append(target)
             time.sleep(2)  # let the new chain take its claim before the next pick
@@ -227,7 +241,7 @@ def main():
         if max(len(running), chains_out()) < limit and slot and not (WORK / "NO-BUILD").exists() and time.time() >= next_auto:
             log = WORK / "logs" / f"run-{slot}.log"  # one new build per lap, so two builds never pick the same issue at once
             say(f"auto slot: an urgent issue, else the next free PR, else a free issue ({len(builds) + 1}/3, output: {log})")
-            p, pos = spawn_logged(log, "auto", "--land")  # a built PR that passes goes on to CI and the merge, like any PR
+            p, pos = spawn_logged_current(log, "auto", "--land")  # a built PR that passes goes on to CI and the merge, like any PR
             running[slot] = [p, log, pos]
         others = max(0, chains_out() - len(running))
         if others and others != last_others:
