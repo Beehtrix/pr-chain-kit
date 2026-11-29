@@ -5,7 +5,10 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from pr_chain_kit import updates
+try:
+    from pr_chain_kit import updates
+except ModuleNotFoundError:
+    updates = None
 
 
 def main():
