@@ -32,6 +32,7 @@ change to `pr-chain.toml`, the `pr-chain` command or the work-folder layout bump
 - The PR picker parks a PR stacked on a branch other than the default branch instead of picking it every lap.
 
 ### Fixed
+- Fold checks inherit the chain's filtered child environment (#2).
 - Required check names that contain a comma, such as `tests (ubuntu-latest, 3.11)`, stay whole through the config and
   agent-kit, so the chain sees those checks finish instead of waiting on CI forever (#19).
 - Issue builds no longer require changelog fragments when `[changelog] fragment_dir` is empty (#32).
