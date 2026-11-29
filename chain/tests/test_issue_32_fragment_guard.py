@@ -77,7 +77,6 @@ def run_build(number, fragment_dir, with_fragment=False):
 
     pc.run_agent = fake_run_agent
     pc.run_chain = lambda pr, args: "stubbed"
-    pc.DISK_FLOOR_GB = 0
     try:
         result = pc.build_issue(number, type("Args", (), {"build_model": "stub"})())
         state = pc.json.loads((work / "issues" / str(number) / "STATE.json").read_text())
