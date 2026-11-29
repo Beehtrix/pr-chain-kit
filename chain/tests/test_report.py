@@ -131,5 +131,31 @@ except (TypeError, ValueError):
     got_agent_min = "crashed"
 check("nonnumeric agent duration does not crash report", got_agent_min, 0.0)
 
+# Valid JSON can still contain malformed field types after a hand edit. They must not crash
+# the report or allow non-finite values into the JSON metrics.
+try:
+    bad_status = report.build([{"pr": 21, "stage": "end", "status": ["MERGED"], "ts": ts(20)}])
+    got_bad_status = bad_status["prs_with_end"]
+except (TypeError, ValueError):
+    got_bad_status = "crashed"
+check("malformed status is skipped", got_bad_status, 0)
+
+try:
+    bad_why = report.build([{"pr": 22, "stage": "end", "status": "RESTING", "why": ["manual"], "ts": ts(20)}])
+    got_bad_why = bad_why["rests"]["causes"]
+except (TypeError, ValueError):
+    got_bad_why = "crashed"
+check("malformed why is bucketed safely", got_bad_why, {"other": 1})
+
+try:
+    infinite_secs = report.build([
+        {"pr": 23, "stage": "agent", "secs": "Infinity", "ts": ts(20)},
+        {"pr": 23, "stage": "end", "status": "MERGED", "ts": ts(20, 1)},
+    ])
+    got_finite_secs = infinite_secs["merged"][0]["agent_min"]
+except (TypeError, ValueError, OverflowError):
+    got_finite_secs = "crashed"
+check("non-finite agent duration is ignored", got_finite_secs, 0.0)
+
 print("\nall ok" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
