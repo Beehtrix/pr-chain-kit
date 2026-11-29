@@ -57,7 +57,15 @@ def record_write(args):
     GH_WRITES.append(args)
 
 
+REAL_GH_JSON = bd.gh_json
+
+
+def fake_gh_fetch(key, args):
+    return fake_gh_json(key, 0, args, fresh=True)
+
+
 bd.gh_json = fake_gh_json
+bd.gh_fetch = fake_gh_fetch
 bd.gh_write = record_write
 bd.refresh_pick = lambda: None
 bd.table.update(loaded=True, at=time.time(), tried=time.time())
@@ -178,6 +186,30 @@ assert st == 200 and "approved" in result.get("saved", "") and H1[:8] in result[
 assert GH_WRITES == [["pr", "edit", "1580", "--add-label", LABEL]], GH_WRITES
 rows = [json.loads(x) for x in (WORK / "ledger.jsonl").read_text().splitlines()]
 assert len(rows) == 1 and rows[0]["pr"] == 1580 and rows[0]["stage"] == "board-approve" and rows[0]["head"] == H1 and rows[0]["ts"], rows
+
+# Review finding (kit47-r1a/r1b P1): a failed fresh GitHub read must not fall back to a cached head and approve.
+def gh_down(key, args):
+    raise RuntimeError("gh: could not reach GitHub")
+
+
+GH_WRITES.clear()
+PR["labels"] = []
+bd.gh_json, bd.gh_fetch = REAL_GH_JSON, gh_down
+bd.gh_cache["pr:1580"] = (time.time(), dict(PR, number=1580, headRefOid=H1))
+code, result = bd.approve(1580, {"head": H1}, None, "127.0.0.1")
+assert code == 409 and not GH_WRITES, ("approved on a cached head while GitHub was unreachable", code, result, GH_WRITES)
+bd.gh_json, bd.gh_fetch = fake_gh_json, fake_gh_fetch
+
+# Review finding (kit47-r1a P2): the label is on the PR once gh_write succeeds; a ledger failure after it is not an error.
+(WORK / "ledger.jsonl").unlink()
+(WORK / "ledger.jsonl").mkdir()
+try:
+    code, result = bd.approve(1580, {"head": H1}, None, "127.0.0.1")
+except OSError as e:
+    code, result = None, {"error": f"raised {type(e).__name__}"}
+assert code == 200 and "approved" in result.get("saved", "") and len(GH_WRITES) == 1, (code, result, GH_WRITES)
+(WORK / "ledger.jsonl").rmdir()
+put("ledger.jsonl", "")
 
 # The Pull Requests page carries both actions and the gallery behavior.
 st, ctype, html = request("/prs")
