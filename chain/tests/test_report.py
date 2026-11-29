@@ -148,6 +148,16 @@ except (TypeError, ValueError):
 check("malformed why is bucketed safely", got_bad_why, {"other": 1})
 
 try:
+    bad_round = report.build([
+        {"pr": 24, "stage": "verdict", "kind": "review", "round": [1], "ts": ts(20)},
+        {"pr": 24, "stage": "end", "status": "MERGED", "ts": ts(20, 1)},
+    ])
+    got_bad_round = bad_round["merged"][0]["review_rounds"]
+except (TypeError, ValueError):
+    got_bad_round = "crashed"
+check("malformed review round is ignored", got_bad_round, 0)
+
+try:
     infinite_secs = report.build([
         {"pr": 23, "stage": "agent", "secs": "Infinity", "ts": ts(20)},
         {"pr": 23, "stage": "end", "status": "MERGED", "ts": ts(20, 1)},
