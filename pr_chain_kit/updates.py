@@ -156,7 +156,10 @@ def set_enabled(enabled: bool) -> None:
     # change, such as a table this editor misread, fails closed and leaves the file as it was.
     import tomllib
     before, after = tomllib.loads(original), tomllib.loads(updated)
-    expected = {**before, "updates": {**before.get("updates", {}), "enabled": enabled}}
+    settings = before.get("updates", {})
+    if not isinstance(settings, dict):
+        raise ValueError(f"cannot set [updates] enabled in {path}: updates must be a TOML table")
+    expected = {**before, "updates": {**settings, "enabled": enabled}}
     if json.dumps(after, sort_keys=True, default=str) != json.dumps(expected, sort_keys=True, default=str):
         raise ValueError(f"cannot set [updates] enabled in {path} without changing other settings; edit that line by hand")
     tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
