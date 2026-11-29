@@ -1,5 +1,6 @@
 """Agents use a worktree-local temp folder that is removed with their stage worktree."""
 import atexit, importlib.machinery, importlib.util, json, os, pathlib, shutil, sys, tempfile
+from unittest import mock
 
 root = pathlib.Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
@@ -35,4 +36,12 @@ pc.stop_procs_in = lambda path: []
 pc.sh = lambda *args, **kwargs: __import__("subprocess").CompletedProcess(args, 0, "", "")
 pc.drop_wt(stage)
 assert not expected.exists(), f"stage temp folder survived worktree cleanup: {expected}"
+
+usage = type(shutil.disk_usage(scratch))(1000, 900, 100)
+with mock.patch.object(pc.shutil, "disk_usage", return_value=usage), \
+     mock.patch.object(pc, "gh_json", return_value={}), \
+     mock.patch.object(pc, "loop_alive", return_value=True), \
+     mock.patch.object(pc, "run_janitor"):
+    rows = pc.doctor()
+assert any(row["kind"] == "system-temp-high" and "90%" in row["what"] for row in rows), rows
 print("PASS")
