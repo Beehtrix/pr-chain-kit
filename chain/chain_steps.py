@@ -36,7 +36,7 @@ def _verdict(ctx):
         pc.log("[dry] stopping after the review launch line; no fixer, audit or land in a dry run")
         pc.release(ctx.pr)
         return True
-    pc.set_state(ctx.pr, round=_rnd(ctx), head=ctx.head, last_verdict=ctx.verdict)
+    pc.set_state(ctx.pr, round=_rnd(ctx), head=ctx.head, last_verdict=ctx.verdict, reviewed_head=ctx.head)
     return False
 
 
@@ -145,7 +145,8 @@ def standing_approval(ctx, args):
 
 def rest_check(ctx, args):
     pc = ctx.pc
-    if ctx.rested < pc.REST_STOP:
+    if (ctx.rested < pc.REST_STOP or ctx.prev.get("reviewed_head") != ctx.first_head
+            or ctx.prev.get("last_verdict") != "FAIL"):
         return "below"
     return "redesign" if (ctx.st0.get("redesigns") or 0) < pc.REDESIGN_TRIES else "stuck"
 

@@ -1315,10 +1315,10 @@ def fix(pr, rnd, model, verdict_path, head, last_head, done_in=None, prompt="fix
         if DRY:
             run_agent("fix", model, d / "brief.md", d, d, pr)
             return None, "dry run"
+        main = fetch(info)
         make_wt(wt, head)
         (d / "pr.md").write_text(public_pr_body(info))
         (d / "issues.md").write_text(issues_text(info))
-        main = fetch(info)
         state = "main is already merged in; nothing to resolve."
         # a batch-red seed must reproduce the combined batch; otherwise a clean, recent head stays as reviewed (batch mode)
         take = not contains_main(head, main) and (needs_main(head, main) or verdict_path.name.startswith("batch-red-"))
@@ -1924,7 +1924,8 @@ def _run_chain_py(pr, a, from_gate=False, approved=None, seed=None):
             ledger(pr=pr, stage="stuck-lifted", head=first_head, n=lifts)
     if approved is None and not from_gate and seed is None and not DRY and ui and st0.get("gate_head") and st0.get("gate_at"):
         approved = standing_approval(pr, info, st0, first_head)
-    if rested >= REST_STOP and not approved and not from_gate and (st0.get("redesigns") or 0) < REDESIGN_TRIES:  # `land` runs no review loop: no redesign, no STUCK (#1055, 11-16)
+    failed_review_at_head = prev.get("reviewed_head") == first_head and prev.get("last_verdict") == "FAIL"
+    if rested >= REST_STOP and failed_review_at_head and not approved and not from_gate and (st0.get("redesigns") or 0) < REDESIGN_TRIES:  # `land` runs no review loop: no redesign, no STUCK (#1055, 11-16)
         # whack-a-mole that the class note did not end: one strong agent redesigns the whole class before the PR is called STUCK
         tries = (st0.get("redesigns") or 0) + 1
         set_state(pr, redesigns=tries)
@@ -1939,7 +1940,7 @@ def _run_chain_py(pr, a, from_gate=False, approved=None, seed=None):
             rested, first_head = 0, new_head
         else:
             rested = REST_STOP  # the redesign could not land: STUCK below
-    if rested >= REST_STOP and not approved and not from_gate:
+    if rested >= REST_STOP and failed_review_at_head and not approved and not from_gate:
         hist = finding_history(pr)
         if not st0.get("stuck_issue") and hist and not DRY:
             c = sh("gh", "issue", "create", "-R", REPO, "--label", "bug", "--title", f"Design needed: #{pr} keeps failing review in the same area"[:120],
@@ -2045,7 +2046,7 @@ def _run_chain_py(pr, a, from_gate=False, approved=None, seed=None):
             log("[dry] stopping after the review launch line; no fixer, audit or land in a dry run")
             release(pr)
             return "DRY"
-        set_state(pr, round=rnd, head=head, last_verdict=verdict)
+        set_state(pr, round=rnd, head=head, last_verdict=verdict, reviewed_head=head)
         if verdict == "BEHIND":  # main moved between the fold and the review: no reviewer ran, so fold again
             drifts += 1
             ledger(pr=pr, stage="drift", where=f"review {rnd}", head=head)
