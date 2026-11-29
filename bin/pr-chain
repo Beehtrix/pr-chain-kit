@@ -114,7 +114,6 @@ def retire_wt(d):
         drop_wt(wt)
     if wt.exists():
         sh("git", "-C", str(CHECKOUT), "worktree", "move", str(wt), str(wt.with_name(wt.name + f".old{int(time.time())}")))
-WORK.mkdir(parents=True, exist_ok=True)
 LEDGER = WORK / "ledger.jsonl"
 STOPFILE = WORK / "STOP"
 LOCK = WORK / "chain.lock"          # pre-threads global lock; cleaned up if left by a dead run
@@ -124,7 +123,6 @@ CLAIMS = WORK / "claims"
 OUR_AUTHORS = CFG.authors  # the chain only ever works on PRs these accounts opened; outside contributors' PRs are never touched
 EXCLUDE = WORK / "exclude.txt"          # lines: "<pr> <reason>" or "branch:<prefix> <reason>" (held by the maintainer or owned by someone else)
 SCRATCH_HOME = WORK / "scratch-home"    # HOME for every python/node command an agent runs
-SCRATCH_HOME.mkdir(parents=True, exist_ok=True)
 REPO, CHECKOUT, PY = kit.REPO, kit.CHECKOUT, kit.PYTHON
 TRIPWIRE_CFG = CFG.tripwire_file or WORK / "absent-tripwire"  # damage tripwire; off when [tripwire] is unset
 UI_RE = re.compile(CFG.ui_paths_re if CFG.ui_enabled else r"(?!)")  # [ui] enabled = false: no path is a UI path, no UI review
@@ -3707,6 +3705,12 @@ def main():
     cl.add_argument("pr", type=int)
     a = ap.parse_args()
     DRY = getattr(a, "dry_run", False)
+    if a.cmd in ("pick", "status", "report"):
+        if not WORK.is_dir():
+            raise SystemExit(f"pr-chain: work folder does not exist: {WORK}")
+    elif a.cmd != "models":
+        WORK.mkdir(parents=True, exist_ok=True)
+        SCRATCH_HOME.mkdir(parents=True, exist_ok=True)
     for role in MODEL_ROLES:  # cmd:<name> -> Cmd, failing here (before any work) on a missing or bad command
         if getattr(a, f"{role}_model", None):
             setattr(a, f"{role}_model", resolve_cmd(getattr(a, f"{role}_model")))
