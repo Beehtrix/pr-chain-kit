@@ -63,6 +63,17 @@ def _p(v: str, near: Path, fallback: Path) -> Path:
     return near / p if (near / p).exists() else fallback / p
 
 
+def _parse_checks(raw: str) -> tuple[str, ...]:
+    if raw.startswith("json:"):
+        try:
+            parsed = json.loads(raw[5:])
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list) and all(isinstance(check, str) for check in parsed):
+            return tuple(parsed)
+    return tuple(check.strip() for check in raw.split(",") if check.strip())
+
+
 class Cfg:
     """Flat view over the settings. Every attribute is resolved (paths absolute, env applied). load() fills this same
     object in place, so a module that did `from config import CFG` holds the configured one after configure()."""
@@ -106,10 +117,7 @@ class Cfg:
         self.approver_of = dict(acc.get("approver_of", {}))
         raw_checks = env.get("KIT_CHECKS")
         if raw_checks:
-            if raw_checks.startswith("json:"):
-                self.checks = tuple(json.loads(raw_checks[5:]))
-            else:
-                self.checks = tuple(c.strip() for c in raw_checks.split(",") if c.strip())
+            self.checks = _parse_checks(raw_checks)
         else:
             self.checks = tuple(acc.get("checks", []))
 

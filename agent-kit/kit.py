@@ -41,6 +41,17 @@ def _path(name: str, default: str | Path) -> Path:
     return Path(_env(name, str(default))).expanduser()
 
 
+def _parse_checks(raw: str) -> tuple[str, ...]:
+    if raw.startswith("json:"):
+        try:
+            parsed = json.loads(raw[5:])
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list) and all(isinstance(check, str) for check in parsed):
+            return tuple(parsed)
+    return tuple(check.strip() for check in raw.split(",") if check.strip())
+
+
 AGENT = _env("KIT_AGENT", "agent")
 REPO = _env("KIT_REPO", "owner/name")
 OWNER, NAME = REPO.split("/", 1)
@@ -50,7 +61,7 @@ TRAIN = _path("KIT_TRAIN", f"~/wt/{AGENT}-train")
 PYTHON = _path("KIT_PYTHON", CHECKOUT / ".venv/bin/python")
 MERGER = _env("KIT_MERGER", "merger-account")
 _checks = _env("KIT_CHECKS", "ci/tests,ci/standards-check,ci/security-scan")
-CHECKS = tuple(json.loads(_checks[5:])) if _checks.startswith("json:") else tuple(c.strip() for c in _checks.split(",") if c.strip())
+CHECKS = _parse_checks(_checks)
 HUB_ME = tuple(n.strip() for n in _env("KIT_HUB_ME", AGENT).split(",") if n.strip())
 COORDINATOR = _env("KIT_COORDINATOR", "koordinator")
 
