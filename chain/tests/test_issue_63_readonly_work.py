@@ -5,7 +5,6 @@ import subprocess
 import sys
 import tempfile
 
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="pr-chain-issue-63-"))
 work = tmp / "missing-work"
@@ -19,6 +18,7 @@ env.update(
 for args in (("status",), ("pick",), ("report", "--no-git")):
     result = subprocess.run(
         [sys.executable, "-B", str(ROOT / "bin/pr-chain"), *args],
+        check=False,
         cwd=ROOT,
         env=env,
         capture_output=True,
