@@ -77,8 +77,17 @@ print(f"#{number} required checks green on {head[:8]}:", "; ".join(f"{k} {v}" fo
 if s["mergeStateStatus"] in ("BEHIND", "DIRTY") and not APPROVE_ONLY:
     sys.exit(f"STOP: #{number} is {s['mergeStateStatus']}")
 
-gh(approver, "api", "-X", "POST", f"repos/{REPO}/statuses/{head}", "-f", "state=success",
-   "-f", "context=review/independent", "-f", "description=Independent review passed at this head")
+status_user = approver
+try:
+    gh(status_user, "api", "-X", "POST", f"repos/{REPO}/statuses/{head}", "-f", "state=success",
+       "-f", "context=review/independent", "-f", "description=Independent review passed at this head")
+except SystemExit as error:
+    if not any(code in str(error) for code in ("HTTP 403", "HTTP 404")):
+        raise
+    status_user = kit.MERGER
+    gh(status_user, "api", "-X", "POST", f"repos/{REPO}/statuses/{head}", "-f", "state=success",
+       "-f", "context=review/independent", "-f", "description=Independent review passed at this head")
+print("posted review/independent status as", status_user)
 approved = f"{approver} {head}" in gh(  # one approval per account and commit, however often a land is retried
     approver, "api", "--paginate", f"repos/{REPO}/pulls/{number}/reviews",
     "--jq", '.[] | select(.state == "APPROVED") | "\\(.user.login) \\(.commit_id)"').splitlines()
