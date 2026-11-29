@@ -90,7 +90,8 @@ for code in (403, 404):
     approvals = [c["user"] for c in calls if c["args"][:2] == ["pr", "review"]]
     merges = [c["user"] for c in calls if c["args"][:2] == ["pr", "merge"]]
     fails += [not check(f"HTTP {code}: completes land", rc, 0),
-              not check(f"HTTP {code}: merger posts status", statuses, ["merger"]),
+              not check(f"HTTP {code}: retries status as merger after approver refusal", statuses,
+                        ["approver", "merger"]),
               not check(f"HTTP {code}: approver approves and merger merges", (approvals, merges), (["approver"], ["merger"])),
               not check(f"HTTP {code}: names status poster", "review/independent status as merger" in out, True)]
 rc, out, calls = run_land()
