@@ -63,6 +63,17 @@ def _p(v: str, near: Path, fallback: Path) -> Path:
     return near / p if (near / p).exists() else fallback / p
 
 
+def _parse_checks(raw: str) -> tuple[str, ...]:
+    if raw.startswith("json:"):
+        try:
+            parsed = json.loads(raw[5:])
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list) and all(isinstance(check, str) for check in parsed):
+            return tuple(parsed)
+    return tuple(check.strip() for check in raw.split(",") if check.strip())
+
+
 class Cfg:
     """Flat view over the settings. Every attribute is resolved (paths absolute, env applied). load() fills this same
     object in place, so a module that did `from config import CFG` holds the configured one after configure()."""
@@ -104,7 +115,11 @@ class Cfg:
         self.trusted = tuple(acc.get("trusted", []))
         self.merger = env.get("KIT_MERGER") or acc.get("merger", "")
         self.approver_of = dict(acc.get("approver_of", {}))
-        self.checks = tuple(c.strip() for c in (env.get("KIT_CHECKS") or ",".join(acc.get("checks", []))).split(",") if c.strip())
+        raw_checks = env.get("KIT_CHECKS")
+        if raw_checks:
+            self.checks = _parse_checks(raw_checks)
+        else:
+            self.checks = tuple(acc.get("checks", []))
 
         if standalone:
             self.work_configured = _p(paths.get("work") or str(state_home() / "work"), near, fallback)  # what the file says, before any KIT_WORK override
@@ -262,7 +277,7 @@ def kit_env_defaults():
         return
     for k, v in (("KIT_REPO", CFG.slug), ("KIT_CHECKOUT", str(CFG.checkout)),
                  ("KIT_PYTHON", str(CFG.python)), ("KIT_MERGER", CFG.merger),
-                 ("KIT_CHECKS", ",".join(CFG.checks)),
+                 ("KIT_CHECKS", "json:" + json.dumps(CFG.checks)),
                  # the fold worktree sits beside the stage worktrees, inside the same root (not agent-kit's ~/wt default)
                  ("KIT_TRAIN", str(CFG.train))):
         if v:
