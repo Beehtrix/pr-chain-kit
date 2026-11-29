@@ -176,6 +176,13 @@ def main():
                         + (f" ({result['error']})" if result.get("error") else ""))
             except Exception as exc:
                 say(f"release update check failed safely: {exc}")
+        if UPDATE_ROOT is not None:
+            selected = UPDATE_MODULE.loop_restart_target(
+                UPDATE_ROOT, UPDATE_RELEASE, idle=not running and chains_out() == 0
+            )
+            if selected is not None:
+                say(f"all chains are idle; restarting loop on {selected.name}")
+                os.execv(sys.executable, [sys.executable, "-B", str(selected / "bin" / "pr-chain-loop")])
         for pr in [n for n, v in running.items() if v[0].poll() is not None]:
             p, log, pos = running.pop(pr)
             say(f"#{pr} ended {ended(pr, p, log, pos)}")
@@ -223,9 +230,11 @@ def main():
         if others and others != last_others:
             say(f"{others} chain(s) this loop did not start still out; they count against the {limit} thread(s)")
         last_others = others
-        if UPDATE_ROOT is not None and not running and not others:
-            selected = (UPDATE_ROOT / "current").resolve()
-            if selected != UPDATE_RELEASE:
+        if UPDATE_ROOT is not None:
+            selected = UPDATE_MODULE.loop_restart_target(
+                UPDATE_ROOT, UPDATE_RELEASE, idle=not running and not others
+            )
+            if selected is not None:
                 say(f"all chains are idle; restarting loop on {selected.name}")
                 os.execv(sys.executable, [sys.executable, "-B", str(selected / "bin" / "pr-chain-loop")])
         if running or others:

@@ -397,6 +397,14 @@ def maybe_update(root: Path, *, interval: int = 6 * 60 * 60) -> dict | None:
     return None if result.pop("_throttled", False) else result
 
 
+def loop_restart_target(root: Path | None, release: Path, *, idle: bool) -> Path | None:
+    """Select a newly activated release for an idle loop to adopt before starting more work."""
+    if root is None or not idle:
+        return None
+    selected = (root / "current").resolve()
+    return selected if selected != release.resolve() else None
+
+
 def status(root: Path) -> dict:
     root = _managed_root(root)
     lock_path = root / "state" / "update.lock"

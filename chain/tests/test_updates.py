@@ -25,7 +25,6 @@ def archive(version="0.2.0", *, complete=True):
         "pr-chain.toml": "[repo]\nslug = 'owner/name'\n",
         "bin/pr-chain": "#!/bin/sh\n",
         "bin/pr-chain-loop": "#!/bin/sh\n",
-        "bin/pr-chain-board": "#!/bin/sh\n",
         "chain/board/config.html": "board fixture\n",
         "chain/board/wiki.html": "wiki fixture\n",
         "chain/board/spend.html": "spend fixture\n",
