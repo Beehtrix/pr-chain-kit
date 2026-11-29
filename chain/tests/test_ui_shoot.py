@@ -74,6 +74,6 @@ with tempfile.TemporaryDirectory() as tmp:
     runpy.run_path(str(Path(__file__).parents[1] / "ui_shoot.py"))
     shots = json.loads((Path(tmp) / "overflow.json").read_text())
     assert len(shots) == 6, f"expected six viewport/theme screenshots, got {len(shots)}"
-    assert all(shot["animations"] == "disabled" for page in fake_browser.pages for shot in page.shots), (
-        "screenshots must disable animations"
-    )
+    captured = [shot for page in fake_browser.pages for shot in page.shots]
+    assert len(captured) == 6, f"expected six screenshot calls, got {len(captured)}"
+    assert all(shot["animations"] == "disabled" for shot in captured), "screenshots must disable animations"
