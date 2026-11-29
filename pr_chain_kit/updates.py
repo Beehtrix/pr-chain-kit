@@ -138,23 +138,27 @@ def set_enabled(enabled: bool) -> None:
             out.write("[updates]\nenabled = " + str(enabled).lower() + "\n")
         return
     original = path.read_text(encoding="utf-8")
-    table = re.search(r"(?m)^\[updates\]\s*$", original)
+    table = re.search(r"(?m)^[ \t]*\[updates\][ \t\r]*(?:#.*)?$", original)
     value = f"enabled = {str(enabled).lower()}"
     if table:
         start = table.end()
-        next_table = re.search(r"(?m)^\[[^\]]+\]\s*$", original[start:])
+        next_table = re.search(r"(?m)^[ \t]*\[\[?[^\]\n]+\]\]?[ \t\r]*(?:#.*)?$", original[start:])
         end = start + next_table.start() if next_table else len(original)
         block = original[start:end]
-        if re.search(r"(?m)^enabled\s*=.*$", block):
-            block = re.sub(r"(?m)^enabled\s*=.*$", value, block, count=1)
+        if re.search(r"(?m)^[ \t]*enabled[ \t]*=.*$", block):
+            block = re.sub(r"(?m)^([ \t]*)enabled[ \t]*=.*$", r"\g<1>" + value, block, count=1)
         else:
             block = "\n" + value + block
         updated = original[:start] + block + original[end:]
     else:
         updated = original.rstrip() + "\n\n[updates]\n" + value + "\n"
-    # Parse before replacing; retain all existing operator data and fail closed on malformed TOML.
+    # Parse both texts, then write only if [updates] enabled is the one change (type-strict: 1 is not true). Any other
+    # change, such as a table this editor misread, fails closed and leaves the file as it was.
     import tomllib
-    tomllib.loads(updated)
+    before, after = tomllib.loads(original), tomllib.loads(updated)
+    expected = {**before, "updates": {**before.get("updates", {}), "enabled": enabled}}
+    if json.dumps(after, sort_keys=True, default=str) != json.dumps(expected, sort_keys=True, default=str):
+        raise ValueError(f"cannot set [updates] enabled in {path} without changing other settings; edit that line by hand")
     tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
     tmp.write_text(updated, encoding="utf-8")
     os.chmod(tmp, stat.S_IMODE(path.stat().st_mode))
