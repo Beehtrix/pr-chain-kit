@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Issue #44: land falls back to the merger when the approver cannot post a status."""
 import atexit
 import json
@@ -59,18 +58,18 @@ def run_land(fail_status_for=None, status_code=404):
     (fake / "calls.jsonl").write_text("")
     (fake / "approved").unlink(missing_ok=True)
     (fake / "merged").unlink(missing_ok=True)
-    pr = dict(state="OPEN", isDraft=False, author={"login": "owner"}, headRefOid=HEAD, baseRefOid="b" * 40,
-              mergeStateStatus="CLEAN", reviewDecision="", mergedBy=None, mergeCommit=None,
-              statusCheckRollup=[{"name": c, "conclusion": "SUCCESS"} for c in CHECKS])
-    (fake / "world.json").write_text(json.dumps(dict(pr=pr, reviews="", fail_status_for=fail_status_for,
-                                                       status_code=status_code)))
+    pr = {"state": "OPEN", "isDraft": False, "author": {"login": "owner"}, "headRefOid": HEAD,
+          "baseRefOid": "b" * 40, "mergeStateStatus": "CLEAN", "reviewDecision": "", "mergedBy": None,
+          "mergeCommit": None, "statusCheckRollup": [{"name": c, "conclusion": "SUCCESS"} for c in CHECKS]}
+    (fake / "world.json").write_text(json.dumps({"pr": pr, "reviews": "", "fail_status_for": fail_status_for,
+                                                  "status_code": status_code}))
     work = tmp / ("work-" + (fail_status_for or "success"))
     env = {k: v for k, v in os.environ.items() if not k.startswith(("GH_", "GITHUB_", "KIT_", "PR_CHAIN_", "LAND_"))}
     env.update(PATH=f"{fake}{os.pathsep}{os.environ['PATH']}", FAKE_GH=str(fake), KIT_REPO="owner/name",
                KIT_MERGER="merger", KIT_CHECKS=",".join(CHECKS), KIT_WORK=str(work), LAND_PAUSE="0")
     land = str(root / "agent-kit/land/land_pr.py")
     p = subprocess.run([sys.executable, "-B", "-c", CLOCK_SHIM, land, "1", HEAD, "approver", HEAD, "reviewer"],
-                       capture_output=True, text=True, env=env, timeout=60)
+                       check=False, capture_output=True, text=True, env=env, timeout=60)
     calls = [json.loads(line) for line in (fake / "calls.jsonl").read_text().splitlines()]
     return p.returncode, p.stdout + p.stderr, calls
 
