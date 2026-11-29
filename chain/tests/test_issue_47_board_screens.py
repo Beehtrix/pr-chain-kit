@@ -74,6 +74,17 @@ FILES = ["mcp-empty-desktop-dark.png", "mcp-empty-mobile-light.png"]
 for name in FILES:
     put(f"prs/1580/r1-ui/shots/{name}", PNG)
 
+# Review finding (kit47-r4a P2): a PR folder that is itself a symlink must not move the boundary outside WORK/prs.
+OUTSIDE = pathlib.Path(tempfile.mkdtemp(prefix="screens-outside--"))
+(OUTSIDE / "r1-ui/shots").mkdir(parents=True)
+(OUTSIDE / "r1-ui/shots/leak.png").write_bytes(PNG)
+(OUTSIDE / "STATE.json").write_text(json.dumps({"status": "AWAIT-HUMAN", "gate_head": H1, "ui_vp": str(WORK / "prs/1582/r1-ui/ui-verdict")}))
+(WORK / "prs/1582").symlink_to(OUTSIDE, target_is_directory=True)
+assert bd.shot_file(1582, "r1-ui", "leak.png") is None, "served a PNG through a symlinked PR folder"
+assert bd.screens_of(1582) is None, "listed PNGs through a symlinked PR folder"
+(WORK / "prs/1582").unlink()
+shutil.rmtree(OUTSIDE, ignore_errors=True)
+
 try:
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), bd.H)
 except OSError as exc:
@@ -184,8 +195,12 @@ st, result = approve({"head": H1})
 assert st == 200 and result.get("saved") == "already approved" and not GH_WRITES, (st, result, GH_WRITES)
 PR["labels"] = []
 put("ledger.jsonl", "")
+bd.gh_cache["pr:1580"] = (time.time(), dict(PR, number=1580))
+bd.gh_save()
 st, result = approve({"head": H1})
 assert st == 200 and "approved" in result.get("saved", "") and H1[:8] in result["saved"], (st, result)
+# Review follow-up (kit47-r4b P3): the pre-label copy leaves the saved cache too, so a board restart cannot show it.
+assert "pr:1580" not in json.loads(bd.GH_CACHE_FILE.read_text()), "the saved cache still holds the pre-label PR"
 assert GH_WRITES == [["pr", "edit", "1580", "--add-label", LABEL]], GH_WRITES
 rows = [json.loads(x) for x in (WORK / "ledger.jsonl").read_text().splitlines()]
 assert len(rows) == 1 and rows[0]["pr"] == 1580 and rows[0]["stage"] == "board-approve" and rows[0]["head"] == H1 and rows[0]["ts"], rows
