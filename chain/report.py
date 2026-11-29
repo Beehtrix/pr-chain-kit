@@ -36,7 +36,7 @@ def _pr(v):
         return None
     if isinstance(v, int):
         return v
-    if isinstance(v, str) and v.isdigit():
+    if isinstance(v, str) and v.isascii() and v.isdigit() and len(v) <= 18:  # "²" and 5000-digit strings make int() raise
         return int(v)
     return None
 
