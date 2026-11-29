@@ -95,6 +95,7 @@ class Cfg:
         trip = data.get("tripwire", {})
         proj = data.get("project", {})
         notify = data.get("notify", {})
+        updates = data.get("updates", {})
         tools = data.get("tools", {})
         land = data.get("land", {})
         self.limits = dict(data.get("limits", {}))  # overrides flow.json limits.<name>.value, e.g. prs_at_once = 12
@@ -184,6 +185,7 @@ class Cfg:
         self.merge_checks = [dict(name=c["name"], match=tuple(c.get("match", ["*"])), cmd=list(c["cmd"]),
                                   timeout=int(c.get("timeout", 900))) for c in data.get("merge_checks", [])]
         self.notify_cmd = notify.get("command", "")  # pages the operator when the loop is down; empty = no page
+        self.updates_enabled = isinstance(updates, dict) and updates.get("enabled", False) is True
 
 
 CFG = Cfg()                       # unconfigured: nothing is read until configure() or configure_standalone() runs
@@ -201,7 +203,7 @@ def configure_standalone() -> Cfg:
     CFG_PATH = _cfg_path()
     if os.environ.get("PR_CHAIN_CONFIG") and not CFG_PATH.exists():
         raise SystemExit(f"PR_CHAIN_CONFIG points at {CFG_PATH}, which does not exist")
-    data = tomllib.loads(CFG_PATH.read_text()) if CFG_PATH.exists() else {}
+    data = tomllib.loads(CFG_PATH.read_text(encoding="utf-8")) if CFG_PATH.exists() else {}
     CFG.load(data, env=dict(os.environ), near=CFG_PATH.parent, fallback=ROOT)
     FLOW_FILE = Path(os.environ.get("PR_CHAIN_FLOW") or CHAIN_DIR / "flow.json")  # PR_CHAIN_FLOW: try a variant
     # Prompt edits (board Save Prompt) go beside the config, so an installed kit keeps them across upgrades and a prompt
@@ -234,6 +236,17 @@ def ensure_standalone() -> Cfg:
     """For a script run on its own (a land script, the janitor): configure from the file and environment unless a host
     or an earlier call already did."""
     return CFG if CONFIGURED else configure_standalone()
+
+
+def updates_enabled() -> bool:
+    """Read the opt-in toggle fresh so `pr-chain updates disable` takes effect in a live loop."""
+    if CFG_PATH is None or not CFG_PATH.is_file():
+        return False
+    try:
+        updates = tomllib.loads(CFG_PATH.read_text(encoding="utf-8")).get("updates", {})
+        return isinstance(updates, dict) and updates.get("enabled", False) is True
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError):
+        return False
 
 
 def configure(settings: dict, data_dir) -> Cfg:
