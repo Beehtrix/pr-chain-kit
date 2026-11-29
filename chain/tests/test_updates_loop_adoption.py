@@ -7,7 +7,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 try:
     from pr_chain_kit import updates
-except ModuleNotFoundError:
+except ImportError:
     updates = None
 
 
