@@ -22,6 +22,9 @@ with tempfile.TemporaryDirectory(prefix="issue-54-ui-stack-") as temp:
     assert up.returncode == 0, up.stdout + up.stderr
     try:
         url = up.stdout.strip().splitlines()[-1]
+        cache = out / "fixture-work" / "board-gh-cache.json"
+        assert cache.is_file(), "the stack printed its URL before the board read its PR and issue lists"
+        assert {"list:open", "ilist:open"} <= set(json.loads(cache.read_text())), "the first PR and issue reads are not cached"
         for route in ("/", "/prs", "/issues", "/spend", "/config", "/wiki"):
             response = urllib.request.urlopen(url + route, timeout=5)
             assert response.status == 200, route
