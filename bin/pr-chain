@@ -2352,18 +2352,12 @@ def pick_issue(a=None):
     return free[0]["number"] if free else None
 
 
-DISK_FLOOR_GB = float(os.environ.get("PR_CHAIN_DISK_FLOOR_GB", "5"))  # start nothing new on this machine under 5 GB free
-
-
 def build_issue(n, a):
     """One fresh builder turns an issue into commits in its own worktree; this script checks, pushes and opens the DRAFT PR."""
     if STOPFILE.exists():
         return "STOPPED"
     if NO_BUILD.exists():
         return f"BLOCKED: issue building is off (remove {NO_BUILD.name}; toggle on the board /config page)"
-    free = shutil.disk_usage(WORK).free / 1e9
-    if free < DISK_FLOOR_GB:  # "skipped" makes the loop back off like any empty auto run
-        return f"skipped: only {free:.1f} GB free on this Mac, under the {DISK_FLOOR_GB:g} GB floor; building waits"
     # every PR is WAITING-CI when CI is jammed, so auto finds no free PR and builds: 23 new PRs vs 10 merges on 11-17
     opened = sum(1 for p in gh_json("pr", "list", "-R", REPO, "--state", "open", "--limit", "500", "--json", "author")
                  if (p.get("author") or {}).get("login") in OUR_AUTHORS)

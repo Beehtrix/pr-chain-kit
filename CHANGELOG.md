@@ -31,6 +31,9 @@ change to `pr-chain.toml`, the `pr-chain` command or the work-folder layout bump
 - `exclude.txt` takes `branch:<prefix> <reason>` lines: every PR whose head branch starts with the prefix is skipped.
 - The PR picker parks a PR stacked on a branch other than the default branch instead of picking it every lap.
 
+### Removed
+- Issue builds no longer require 5 GB of available space; the <code>PR_CHAIN_<!-- -->DISK_<!-- -->FLOOR_GB</code> setting is gone (#42).
+
 ### Fixed
 - Fold checks inherit the chain's filtered child environment (#2).
 - Required check names that contain a comma, such as `tests (ubuntu-latest, 3.11)`, stay whole through the config and
