@@ -39,6 +39,9 @@ if not CONF.configured:  # no repo set (or only the template's owner/name): noth
     sys.exit(0)
 
 WORK = CONF.work
+WORK.mkdir(parents=True, exist_ok=True)
+SCRATCH_HOME = WORK / "scratch-home"
+SCRATCH_HOME.mkdir(parents=True, exist_ok=True)
 CHAIN = str(Path(__file__).resolve().with_name("pr-chain"))
 CFG = Path(os.environ.get("PR_CHAIN_BOARD_CONFIG") or (CONF.board_config or WORK / "board-config.json"))
 STOP = WORK / "STOP"

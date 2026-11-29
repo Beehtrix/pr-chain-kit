@@ -103,7 +103,7 @@ audit. Suffixes `.old<digits>` / `.stale<digits>` are earlier tries kept for the
 
 ```bash
 pr-chain init                 # write ~/.config/pr-chain/pr-chain.toml and check gh, git and an agent CLI
-pr-chain pick                 # which PR is next and who owns the rest (--all shows skipped rows)
+pr-chain pick                 # which PR is next and who owns the rest (--all shows skipped rows); requires an existing work folder
 pr-chain run 970 --land       # the loop: review/fix/audit/UI/CI/merge
 pr-chain land 970 --land      # skip review/fix: gate + land at the current head
 pr-chain resume               # PRs waiting on a person
