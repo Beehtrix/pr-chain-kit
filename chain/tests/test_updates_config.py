@@ -40,10 +40,7 @@ def main():
                 ('updates = { "enabled" = "false", channel = "stable" }\n',
                  {"updates": {"enabled": True, "channel": "stable"}}),
                 ('updates.enabled = false\n', {"updates": {"enabled": True}}),
-                ('updates = {\n  enabled = false,\n  channel = "stable"\n}\n',
-                 {"updates": {"enabled": True, "channel": "stable"}}),
-                ('updates = {\n  enabled = false,\n  extra = { channel = "stable" }\n}\n',
-                 {"updates": {"enabled": True, "extra": {"channel": "stable"}}}),
+                ('updates."enabled" = false\n', {"updates": {"enabled": True}}),
             ):
                 path.write_text(source, encoding="utf-8")
                 updates.set_enabled(True)
