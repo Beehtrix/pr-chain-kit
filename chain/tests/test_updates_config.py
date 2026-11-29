@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Only a TOML boolean true value opts into automatic updates."""
 import pathlib
 import sys
