@@ -1,10 +1,8 @@
-#!/usr/bin/env python3
 """The field guide judges changelog edits by the PR's net diff."""
 from pathlib import Path
 
-
 guide = Path(__file__).resolve().parents[1] / "prompts/field-guide.md"
-text = guide.read_text()
+text = " ".join(guide.read_text().split())
 
 assert "`git diff base...head`" in text, "the changelog rule must use the PR net diff"
 assert "an edit that a later commit in the branch undoes is not a finding" in text, \
