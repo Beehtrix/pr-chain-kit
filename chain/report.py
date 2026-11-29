@@ -202,6 +202,7 @@ def build(rows, states=None, commits=None, since=None):
         "last_ts": next((r.get("ts") for r in reversed(rows) if _epoch(r.get("ts")) is not None), None),
         "prs_seen": len(by_pr),
         "prs_with_end": len(final),
+        "merge_rate": len(merged) / len(final) if final else None,
         "end_mix": dict(end_mix.most_common()),
         "end_rows": dict(attempts.most_common()),
         "merged": merged,
@@ -315,6 +316,10 @@ def render(rep):
     add("")
     ms = rep["merged_summary"]
     add(f"Merged PRs: {ms['count']}")
+    if rep["merge_rate"] is None:
+        add("Merge rate: n/a")
+    else:
+        add(f"Merge rate: {rep['merge_rate']:.0%} ({ms['count']} of {rep['prs_with_end']})")
     add(f"  review rounds per PR   median {ms['review_rounds_median']}   mean {ms['review_rounds_mean']}")
     add(f"  agent minutes per PR   median {ms['agent_min_median']}   mean {ms['agent_min_mean']}  (sum of agent runs)")
     add(f"  wall minutes per PR    median {ms['wall_min_median']}  (first ledger row to merge; includes waiting, guess for multi-run PRs)")
