@@ -9,6 +9,7 @@ Entry point: bin/pr-chain report [--json] [--since YYYY-MM-DD] [--no-git] [--mai
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 import subprocess
@@ -100,8 +101,10 @@ ERROR_CAUSES = [
 
 
 def _cause(table, why):
+    if not isinstance(why, str):
+        return "other"
     for name, rx in table:
-        if rx.search(why or ""):
+        if rx.search(why):
             return name
     return "other"
 
@@ -138,8 +141,9 @@ def build(rows, states=None, commits=None, since=None):
     final, attempts = {}, Counter()
     for n, rs in by_pr.items():
         for r in rs:
-            if r.get("stage") == "end" and r.get("status"):
-                attempts[r["status"]] += 1
+            status = r.get("status")
+            if r.get("stage") == "end" and isinstance(status, str) and status:
+                attempts[status] += 1
                 final[n] = r  # the last end row is where the PR was left
     end_mix = Counter(r["status"] for r in final.values())
 
@@ -150,12 +154,21 @@ def build(rows, states=None, commits=None, since=None):
         if final[n]["status"] != "MERGED":
             continue
         rs = by_pr[n]
-        reviews = {r.get("round") for r in rs if r.get("stage") == "verdict" and r.get("kind") == "review" and r.get("round")}
+        reviews = {
+            r["round"] for r in rs
+            if r.get("stage") == "verdict" and r.get("kind") == "review"
+            and isinstance(r.get("round"), int) and not isinstance(r.get("round"), bool) and r["round"] > 0
+        }
         agent_secs = 0.0
         for r in rs:
             if r.get("stage") == "agent":
                 try:
-                    agent_secs += float(r.get("secs") or 0)
+                    raw_secs = r.get("secs")
+                    if isinstance(raw_secs, bool):
+                        continue
+                    secs = float(raw_secs or 0)
+                    if math.isfinite(secs) and math.isfinite(agent_secs + secs):
+                        agent_secs += secs
                 except (TypeError, ValueError):
                     continue
         first = next((_epoch(r.get("ts")) for r in rs if _epoch(r.get("ts"))), None)
@@ -174,7 +187,9 @@ def build(rows, states=None, commits=None, since=None):
             if r.get("stage") != "end":
                 continue
             if r.get("status") == "RESTING":
-                rests.append({"pr": n, "ts": r.get("ts"), "cause": rest_cause(r.get("why")), "why": (r.get("why") or "")[:160]})
+                why = r.get("why")
+                why = why[:160] if isinstance(why, str) else ""
+                rests.append({"pr": n, "ts": r.get("ts"), "cause": rest_cause(r.get("why")), "why": why})
             elif r.get("status") == "ERROR":
                 errors[error_cause(r.get("why"))] += 1
 
