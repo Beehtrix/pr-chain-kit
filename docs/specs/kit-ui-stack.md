@@ -1,7 +1,7 @@
 # Kit board UI review stack
 
-Issue: #54  
-Status: Implemented  
+Issue: #54
+Status: Implemented
 Owner: pr-chain maintainers
 
 ## Problem
