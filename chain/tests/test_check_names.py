@@ -31,4 +31,16 @@ os.environ["KIT_CHECKS"] = "package,ci/tests"
 importlib.reload(kit)
 assert kit.CHECKS == ("package", "ci/tests"), kit.CHECKS
 
+for raw, expected in (
+    ('json:ci/tests', ("json:ci/tests",)),
+    ('json:["a, b","c"]', ("a, b", "c")),
+):
+    os.environ["KIT_CHECKS"] = raw
+    importlib.reload(kit)
+    assert kit.CHECKS == expected, (raw, kit.CHECKS)
+
+    cfg = config.Cfg()
+    cfg.load(data, env={"KIT_CHECKS": raw}, near=config.UNSET, fallback=config.UNSET)
+    assert cfg.checks == expected, (raw, cfg.checks)
+
 print("check names with commas: ok")
