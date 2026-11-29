@@ -124,6 +124,7 @@ def check_enable_disable_edits():
     """Enable and disable change the setting in place for valid indented or commented [updates] TOML, never in another table."""
     import tomllib
     for text, enabled in [("[updates]\n  enabled = false\n", True), ("[updates]\n\tenabled = true\n", False),
+                          ('["updates"]\nenabled = false\n', True),
                           ("  [updates]\n  enabled = false\n", True), ("[updates] # opt-in\nenabled = true\n", False),
                           ("  [updates]\n", True)]:
         out, error = enable_edit(text, enabled)
