@@ -15,7 +15,7 @@ def main():
     target_fn = getattr(updates, "loop_restart_target", None)
     assert callable(target_fn), "loop has no pre-launch adoption decision for an activated release"
     with tempfile.TemporaryDirectory() as tmp:
-        root = pathlib.Path(tmp)
+        root = pathlib.Path(tmp).resolve()
         old = root / "releases" / "v1"
         new = root / "releases" / "v2"
         old.mkdir(parents=True)
