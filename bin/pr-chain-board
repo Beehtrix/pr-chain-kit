@@ -1565,7 +1565,8 @@ def approve(n, body, origin=None, host=None):
     if not isinstance(body, dict) or body.get("head") != gate_head:
         return 409, {"error": "the requested head does not match the gate screenshots"}
     try:
-        current = gh_json(f"pr:{n}", 45, ["pr", "view", str(n), "--json", VIEW_FIELDS], fresh=True)
+        # gh_fetch, not gh_json: gh_json serves the last cached copy when GitHub fails, and a cached head may be stale
+        current = gh_fetch(f"pr:{n}", ["pr", "view", str(n), "--json", VIEW_FIELDS])
     except Exception as e:
         return 409, {"error": f"could not verify the current PR head: {str(e)[:200]}"}
     current_head = str(current.get("headRefOid") or "")
@@ -1581,9 +1582,13 @@ def approve(n, body, origin=None, host=None):
     gh_cache.pop(f"pr:{n}", None)
     row = {"pr": n, "stage": "board-approve", "head": gate_head,
            "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")}
-    with (WORK / "ledger.jsonl").open("a") as fh:
-        fh.write(json.dumps(row) + "\n")
-    return 200, {"saved": f"approved: {CONF.human_label} added at {gate_head[:8]}; the chain lands it on its next resume"}
+    saved = f"approved: {CONF.human_label} added at {gate_head[:8]}; the chain lands it on its next resume"
+    try:
+        with (WORK / "ledger.jsonl").open("a") as fh:
+            fh.write(json.dumps(row) + "\n")
+    except OSError as e:  # the label is already on the PR, so the approval stands; only the audit row is missing
+        return 200, {"saved": f"{saved} (ledger row not written: {type(e).__name__})"}
+    return 200, {"saved": saved}
 
 
 def issue_chain(n):
