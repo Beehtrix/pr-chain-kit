@@ -138,7 +138,7 @@ def set_enabled(enabled: bool) -> None:
             out.write("[updates]\nenabled = " + str(enabled).lower() + "\n")
         return
     original = path.read_text(encoding="utf-8")
-    table = re.search(r"(?m)^[ \t]*\[updates\][ \t\r]*(?:#.*)?$", original)
+    table = re.search(r"(?m)^[ \t]*\[\s*(?:updates|\"updates\"|'updates')\s*\][ \t\r]*(?:#.*)?$", original)
     value = f"enabled = {str(enabled).lower()}"
     if table:
         start = table.end()
