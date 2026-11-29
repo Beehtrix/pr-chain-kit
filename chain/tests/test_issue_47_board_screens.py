@@ -4,7 +4,6 @@ import http.server, importlib.machinery, importlib.util, json, os, pathlib, shut
 sys.dont_write_bytecode = True
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORK = pathlib.Path(tempfile.mkdtemp(prefix="screenswork--"))
-HANDOFF = pathlib.Path("/Users/malmazan/backups/devops-goat-work/mf/fix/k47-w1")
 os.environ["PR_CHAIN_CONFIG"] = str(ROOT / "chain/tests/test-config.toml")
 os.environ["KIT_WORK"] = str(WORK)
 l = importlib.machinery.SourceFileLoader("board", str(ROOT / "bin/pr-chain-board"))
@@ -215,8 +214,6 @@ put("ledger.jsonl", "")
 st, ctype, html = request("/prs")
 assert st == 200 and "text/html" in ctype and b"View Screens" in html and b"Approve Screens" in html
 assert b"/shots/" in html and b"keydown" in html
-script = html.decode().split("<script>", 1)[1].split("</script>", 1)[0]
-(HANDOFF / "prs-script.js").write_text(script)
 
 srv.shutdown(); srv.server_close(); shutil.rmtree(WORK, ignore_errors=True)
 print("PASS")
