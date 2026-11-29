@@ -38,4 +38,38 @@ if (work / "scratch-home").exists():
     print("FAIL scratch-home was created")
     sys.exit(1)
 print("ok   scratch-home remains absent")
+
+result = subprocess.run(
+    [sys.executable, "-B", str(ROOT / "bin/pr-chain"), "stop"],
+    check=False,
+    cwd=ROOT,
+    env=env,
+    capture_output=True,
+    text=True,
+)
+if result.returncode != 0 or not work.is_dir() or not (work / "scratch-home").is_dir():
+    print(f"FAIL stop did not initialize work: rc={result.returncode}, stderr={result.stderr!r}")
+    sys.exit(1)
+print("ok   stop creates missing work and scratch-home")
+
+loop_work = tmp / "loop-work"
+loop_env = dict(env, KIT_WORK=str(loop_work))
+result = subprocess.run(
+    [
+        sys.executable,
+        "-B",
+        "-c",
+        "import runpy, sys; runpy.run_path(sys.argv[1], run_name='issue_63_probe')",
+        str(ROOT / "bin/pr-chain-loop"),
+    ],
+    check=False,
+    cwd=ROOT,
+    env=loop_env,
+    capture_output=True,
+    text=True,
+)
+if result.returncode != 0 or not loop_work.is_dir() or not (loop_work / "scratch-home").is_dir():
+    print(f"FAIL loop did not initialize work: rc={result.returncode}, stderr={result.stderr!r}")
+    sys.exit(1)
+print("ok   loop startup creates missing work and scratch-home")
 print("PASS")
