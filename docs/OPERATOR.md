@@ -129,6 +129,7 @@ nohup pr-chain loop >> "<work>/logs/loop.log" 2>&1 &
 nohup pr-chain board 8790 >> "<work>/logs/board.log" 2>&1 &
 ```
 
+- The board binds directly to its configured address without resolving a fully qualified hostname at startup.
 - Start the loop from a shell whose `python3` is your system interpreter, not an activated project venv.
 - Each loop lap: `resume`, `pick`, `run <first FREE PR> --land`; no free PR → `auto` if a slot is free,
   else look again in 10 minutes. A PR is tried at most twice per 6 hours.
@@ -149,6 +150,8 @@ nohup pr-chain board 8790 >> "<work>/logs/board.log" 2>&1 &
   recorded. Compare the TRIPWIRE ledger row with `<work>/backup/` before removing STOP.
 - Agents get no GitHub credentials and a scratch HOME. No force push, no rebase, no admin merge, never
   `gpt-6-astra`.
+- Agents and commands run from a stage worktree use a private temp folder beside that worktree. Removing the worktree removes
+  the temp folder too; `pr-chain doctor` reports when system temp usage is above 80%.
 - `<work>/exclude.txt` lists PRs `pick` must skip, one per line as `<pr> <reason>`.
 - A finished chain removes its worktrees and code indexes; `pr-chain doctor` runs the same sweep by hand.
 
