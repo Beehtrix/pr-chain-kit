@@ -92,11 +92,11 @@ for code in (403, 404):
               not check(f"HTTP {code}: retries status as merger after approver refusal", statuses,
                         ["approver", "merger"]),
               not check(f"HTTP {code}: approver approves and merger merges", (approvals, merges), (["approver"], ["merger"])),
-              not check(f"HTTP {code}: names status poster", "review/independent status as merger" in out, True)]
+              not check(f"HTTP {code}: names status poster", "review/independent posted as merger" in out, True)]
 rc, out, calls = run_land()
 statuses = [c["user"] for c in calls if c["args"][0] == "api" and any("/statuses/" in x for x in c["args"])]
 fails += [not check("success: approver posts status", statuses, ["approver"]),
-          not check("success: merger does not post duplicate status", "review/independent status as merger" in out, False)]
+          not check("success: merger does not post duplicate status", "review/independent posted as merger" in out, False)]
 
 print("\nFAILED: issue #44 status fallback checks" if any(fails) else "\nall issue #44 land status checks passed")
 sys.exit(1 if any(fails) else 0)
