@@ -245,6 +245,7 @@ def install(root: Path, source: Path, package_dir: Path) -> str:
     version = "v" + _version(package_dir)
     root.parent.mkdir(parents=True, exist_ok=True)
     stage_root = Path(tempfile.mkdtemp(prefix=f".{root.name}.install-", dir=root.parent))
+    published = False
     (stage_root / "releases").mkdir()
     (stage_root / "bin").mkdir()
     (stage_root / "state").mkdir()
@@ -276,13 +277,14 @@ def install(root: Path, source: Path, package_dir: Path) -> str:
         _activate(stage_root, version)
         _write_status(stage_root, {"installed_version": version, "available_version": version, "status": "installed", "checked_at": int(time.time()), "error": None})
         os.replace(stage_root, root)
+        published = True
         final = root / "releases" / version
         _validate(root, final, version[1:])
         return version
     except BaseException:
         shutil.rmtree(stage_root, ignore_errors=True)
         # The root becomes visible only at the final directory rename, before the loopback probe.
-        if root.exists() and not root.is_symlink():
+        if published and root.exists() and not root.is_symlink():
             shutil.rmtree(root, ignore_errors=True)
         raise
 
