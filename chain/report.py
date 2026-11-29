@@ -325,7 +325,7 @@ def render(rep):
     add(f"  wall minutes per PR    median {ms['wall_min_median']}  (first ledger row to merge; includes waiting, guess for multi-run PRs)")
     add("")
     rs = rep["rests"]
-    add(f"Rests: {rs['total']} across {rs['prs']} PRs. Causes (guess: bucketed from the why text):")
+    add(f"Rests (RESTING end rows, retries included): {rs['total']} across {rs['prs']} PRs. Causes (guess: bucketed from the why text):")
     for k, v in rs["causes"].items():
         add(f"  {k:32} {v}")
     add("")
