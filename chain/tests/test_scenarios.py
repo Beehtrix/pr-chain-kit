@@ -233,6 +233,8 @@ scenario("land: audit before landing fails", "RESTING", reviews=[("gate", "FAIL"
 scenario("land: audit passes, merge", "MERGED", reviews=[G], from_gate=True)
 scenario("head moved after the audit, addendum covers it", "MERGED", heads="h9", cover=("PASS", tmp, "h9", "addendum"))
 scenario("head moved after the audit, new audit fails", "RESTING", heads="h9", cover=("FAIL", tmp, "h9", "audit"))
+scenario("head moved after the audit, the moved head is not in the clone: FETCH-FAILED", "FETCH-FAILED", heads="h9",
+         cover=("FETCH-FAILED", None, "h9", "addendum"))
 scenario("approved by a person: straight to CI and merge", "MERGED", reviews=[], ui=True, approved={"gate_head": "h0"})
 
 # kollab#1214: an approved PR whose landing audit fails had no fixer (it rested and replayed the same FAIL at the
@@ -731,8 +733,8 @@ def first_or_raised(fn, *a, **kw):
         return f"raised: {e}"
     return r[0] if isinstance(r, tuple) else r
 real.fetch = no_head
-real.pr_info = lambda pr: dict(state="OPEN", isCrossRepository=False, headRefName="pr", headRefOid="h0", title="t", body="",
-                              author={"login": "owner"}, files=[], closingIssuesReferences=[])
+real.pr_info = lambda pr: {"state": "OPEN", "isCrossRepository": False, "headRefName": "pr", "headRefOid": "h0", "title": "t", "body": "",
+                           "author": {"login": "owner"}, "files": [], "closingIssuesReferences": []}
 shutil.rmtree(real.WORK / "prs" / "9", ignore_errors=True)
 check("fix: a failed head fetch is FETCH-FAILED, not an error out of fix()", first_or_raised(real.fix, 9, 1, "m", tmp / "verdict.md", "h0", None), "FETCH-FAILED")
 check("review: a failed head fetch is FETCH-FAILED, not an error out of review()", first_or_raised(real.review, 9, 1, "review", "m", False, fix_too=True), "FETCH-FAILED")
