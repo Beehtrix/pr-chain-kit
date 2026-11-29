@@ -17,8 +17,9 @@ def main():
             path.write_text('[updates]\nenabled = "false"\n', encoding="utf-8")
             config.CFG_PATH = path
             assert config.updates_enabled() is False
-            assert config.Cfg().load({"updates": {"enabled": "false"}}, env={}, near=path.parent,
-                                     fallback=ROOT).updates_enabled is False
+            cfg = config.Cfg()
+            cfg.load({"updates": {"enabled": "false"}}, env={}, near=path.parent, fallback=ROOT)
+            assert cfg.updates_enabled is False
         print("updates config: only boolean true enables automatic updates: ok")
     finally:
         config.CFG_PATH = original
