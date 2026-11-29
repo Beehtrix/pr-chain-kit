@@ -37,7 +37,7 @@ def main():
             assert path.read_text(encoding="utf-8") == 'updates = "false"\n'
             for source, expected in (
                 ('[updates]\n"enabled" = false\n', {"updates": {"enabled": True}}),
-                ('updates = { enabled = false, channel = "stable" }\n',
+                ('updates = { "enabled" = "false", channel = "stable" }\n',
                  {"updates": {"enabled": True, "channel": "stable"}}),
             ):
                 path.write_text(source, encoding="utf-8")
