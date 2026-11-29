@@ -20,6 +20,7 @@ sys.path.insert(0, str(root / "chain"))
 loader = importlib.machinery.SourceFileLoader("prchain", str(root / "bin/pr-chain"))
 pc = importlib.util.module_from_spec(importlib.util.spec_from_loader("prchain", loader))
 loader.exec_module(pc)
+pc.WORK.mkdir(parents=True, exist_ok=True)
 
 stage = pc.WT_ROOT / "pr-61-r1-fix"
 stage.mkdir(parents=True)
