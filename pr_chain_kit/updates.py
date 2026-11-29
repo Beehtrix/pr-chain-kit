@@ -139,29 +139,54 @@ def set_enabled(enabled: bool) -> None:
         return
     original = path.read_text(encoding="utf-8")
     table = re.search(r"(?m)^[ \t]*\[\s*(?:updates|\"updates\"|'updates')\s*\][ \t\r]*(?:#.*)?$", original)
+    inline = re.search(
+        r"(?m)^([ \t]*(?:updates|\"updates\"|'updates')[ \t]*=[ \t]*\{)([^\n]*)(\}[ \t]*(?:#.*)?$)", original
+    )
     value = f"enabled = {str(enabled).lower()}"
     if table:
         start = table.end()
         next_table = re.search(r"(?m)^[ \t]*\[\[?[^\]\n]+\]\]?[ \t\r]*(?:#.*)?$", original[start:])
         end = start + next_table.start() if next_table else len(original)
         block = original[start:end]
-        if re.search(r"(?m)^[ \t]*enabled[ \t]*=.*$", block):
-            block = re.sub(r"(?m)^([ \t]*)enabled[ \t]*=.*$", r"\g<1>" + value, block, count=1)
+        if re.search(r"(?m)^[ \t]*(?:enabled|\"enabled\"|'enabled')[ \t]*=.*$", block):
+            block = re.sub(
+                r"(?m)^([ \t]*)(?:enabled|\"enabled\"|'enabled')[ \t]*=.*$",
+                r"\g<1>enabled = " + str(enabled).lower(), block, count=1,
+            )
         else:
             block = "\n" + value + block
         updated = original[:start] + block + original[end:]
+    elif inline:
+        contents = inline.group(2)
+        key = re.compile(
+            r"""(^\s*|,\s*)(?:enabled|\"enabled\"|'enabled')(\s*=\s*)"""
+            r"""(?:true|false|\"(?:[^\"\\\\]|\\\\.)*\"|'[^']*')(?=\s*(?:,|$))"""
+        )
+        if key.search(contents):
+            contents = key.sub(
+                lambda match: match.group(1) + "enabled" + match.group(2) + str(enabled).lower(),
+                contents, count=1,
+            )
+        elif not contents.strip():
+            contents = " enabled = " + str(enabled).lower() + " "
+        else:
+            contents = contents.rstrip() + ", enabled = " + str(enabled).lower() + " "
+        updated = original[:inline.start(2)] + contents + original[inline.end(2):]
     else:
         updated = original.rstrip() + "\n\n[updates]\n" + value + "\n"
     # Parse both texts, then write only if [updates] enabled is the one change (type-strict: 1 is not true). Any other
     # change, such as a table this editor misread, fails closed and leaves the file as it was.
     import tomllib
-    before, after = tomllib.loads(original), tomllib.loads(updated)
+    try:
+        before, after = tomllib.loads(original), tomllib.loads(updated)
+    except tomllib.TOMLDecodeError as exc:
+        raise ValueError(f"cannot safely set [updates] enabled in {path}; edit that setting by hand: {exc}") from exc
     settings = before.get("updates", {})
     if not isinstance(settings, dict):
         raise ValueError(f"cannot set [updates] enabled in {path}: updates must be a TOML table")
     expected = {**before, "updates": {**settings, "enabled": enabled}}
     if json.dumps(after, sort_keys=True, default=str) != json.dumps(expected, sort_keys=True, default=str):
-        raise ValueError(f"cannot set [updates] enabled in {path} without changing other settings; edit that line by hand")
+        raise ValueError(f"cannot safely set [updates] enabled in {path} without changing other settings; edit that setting by hand")
     tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
     tmp.write_text(updated, encoding="utf-8")
     os.chmod(tmp, stat.S_IMODE(path.stat().st_mode))
