@@ -109,10 +109,19 @@ def up(args):
             raise SystemExit((root / "board.log").read_text()[-2000:])
         try:
             urllib.request.urlopen(url, timeout=1).read(1)
-            print(url)
-            return
         except (OSError, TimeoutError, urllib.error.URLError):
             time.sleep(0.1)
+        else:
+            # The board's first PR and issue reads go to GitHub (the fixture gh here) and take seconds on a busy host.
+            # Make them before the URL is handed out, so no timed request and no first page load waits on them.
+            try:
+                for path in ("/api/prs?state=open", "/api/issues?state=open"):
+                    urllib.request.urlopen(url + path, timeout=60).read()
+            except OSError:
+                proc.terminate()
+                raise SystemExit("board could not read its fixture PR and issue lists")
+            print(url)
+            return
     proc.terminate()
     raise SystemExit("board did not start")
 
