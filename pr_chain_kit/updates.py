@@ -142,6 +142,10 @@ def set_enabled(enabled: bool) -> None:
     inline = re.search(
         r"(?m)^([ \t]*(?:updates|\"updates\"|'updates')[ \t]*=[ \t]*\{)([^\n]*)(\}[ \t]*(?:#.*)?$)", original
     )
+    dotted = re.search(
+        r"(?m)^([ \t]*(?:updates|\"updates\"|'updates')[ \t]*\.[ \t]*(?:enabled|\"enabled\"|'enabled')[ \t]*=[ \t]*)"
+        r"([^#\r\n]*?)([ \t]*(?:#.*)?$)", original,
+    )
     value = f"enabled = {str(enabled).lower()}"
     if table:
         start = table.end()
@@ -172,6 +176,8 @@ def set_enabled(enabled: bool) -> None:
         else:
             contents = contents.rstrip() + ", enabled = " + str(enabled).lower() + " "
         updated = original[:inline.start(2)] + contents + original[inline.end(2):]
+    elif dotted:
+        updated = original[:dotted.start(2)] + str(enabled).lower() + dotted.group(3) + original[dotted.end():]
     else:
         updated = original.rstrip() + "\n\n[updates]\n" + value + "\n"
     # Parse both texts, then write only if [updates] enabled is the one change (type-strict: 1 is not true). Any other
