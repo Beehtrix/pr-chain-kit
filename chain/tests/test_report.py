@@ -65,6 +65,9 @@ check("merge rate: one merged of two final outcomes", merge_rate_rep.get("merge_
 check("merge rate: existing merged count remains one", merge_rate_rep["merged_summary"]["count"], 1)
 check("merge rate: final outcome total remains two", merge_rate_rep["prs_with_end"], 2)
 check("merge rate rendered with counts", "Merge rate: 50% (1 of 2)" in report.render(merge_rate_rep), True)
+for odd_key in ("9" * 5000, "\u00b2", "\u0661"):
+    odd_rep = report.build([{"pr": odd_key, "stage": "end", "status": "MERGED", "ts": ts(1)}])
+    check(f"odd digit-string PR key is not a PR: {odd_key[:6]!r}", odd_rep["prs_seen"], 0)
 check("non-PR key counted, not a PR", rep["data_checks"]["rows_on_non_pr_keys"], 1)
 check("ERROR on a non-PR key is not counted", rep["errors"], {"total": 0, "causes": {}})
 check("ERROR cause: dirty train worktree", report.error_cause("fold.py failed rc=3: STOP: train worktree is dirty; finish"), "fold: train worktree dirty")
