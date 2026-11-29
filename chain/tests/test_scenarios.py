@@ -235,6 +235,9 @@ scenario("head moved after the audit, addendum covers it", "MERGED", heads="h9",
 scenario("head moved after the audit, new audit fails", "RESTING", heads="h9", cover=("FAIL", tmp, "h9", "audit"))
 scenario("head moved after the audit, the moved head is not in the clone: FETCH-FAILED", "FETCH-FAILED", heads="h9",
          cover=("FETCH-FAILED", None, "h9", "addendum"))
+scenario("landing audit: the PR head is not in the clone: FETCH-FAILED", "FETCH-FAILED", from_gate=True, reviews=[("gate", "FETCH-FAILED")])
+scenario("final UI review: the PR head is not in the clone: FETCH-FAILED", "FETCH-FAILED", from_gate=True, ui=True,
+         reviews=[("gate", "PASS")], uis=["FETCH-FAILED"])
 scenario("approved by a person: straight to CI and merge", "MERGED", reviews=[], ui=True, approved={"gate_head": "h0"})
 
 # kollab#1214: an approved PR whose landing audit fails had no fixer (it rested and replayed the same FAIL at the
