@@ -56,6 +56,15 @@ COMMITS[3]["epoch"] = int(report._epoch(ts(12, 1, 30)))
 rep = report.build(ROWS, states={10: {"status": "MERGED"}, 11: {"status": "WAITING-CI"}}, commits=COMMITS)
 check("pr string coerced: 11 is one PR", rep["end_mix"].get("AWAIT-HUMAN"), 1)
 check("end mix uses last end row per PR", rep["end_mix"], {"MERGED": 3, "AWAIT-HUMAN": 1})
+merge_rate_rows = [
+    {"pr": 1, "stage": "end", "status": "MERGED", "ts": ts(1)},
+    {"pr": 2, "stage": "end", "status": "RESTING", "ts": ts(2)},
+]
+merge_rate_rep = report.build(merge_rate_rows, commits=None)
+check("merge rate: one merged of two final outcomes", merge_rate_rep.get("merge_rate"), 0.5)
+check("merge rate: existing merged count remains one", merge_rate_rep["merged_summary"]["count"], 1)
+check("merge rate: final outcome total remains two", merge_rate_rep["prs_with_end"], 2)
+check("merge rate rendered with counts", "Merge rate: 50% (1 of 2)" in report.render(merge_rate_rep), True)
 check("non-PR key counted, not a PR", rep["data_checks"]["rows_on_non_pr_keys"], 1)
 check("ERROR on a non-PR key is not counted", rep["errors"], {"total": 0, "causes": {}})
 check("ERROR cause: dirty train worktree", report.error_cause("fold.py failed rc=3: STOP: train worktree is dirty; finish"), "fold: train worktree dirty")
@@ -101,6 +110,8 @@ finally:
 # Empty ledger and a no-git run must not crash
 empty = report.build([], states={}, commits=None)
 check("empty ledger: no merged PRs", empty["merged_summary"]["count"], 0)
+check("empty ledger: merge rate is null", empty.get("merge_rate"), None)
+check("empty ledger: merge rate renders n/a", "Merge rate: n/a" in report.render(empty), True)
 check("empty ledger: no medians", empty["merged_summary"]["review_rounds_median"], None)
 check("no git: followups None", empty["followups"], None)
 
@@ -117,6 +128,10 @@ try:
     buf = io.StringIO()
     report.run(w, as_json=True, use_git=False, out=buf)
     check("run: json parses", json.loads(buf.getvalue())["merged_summary"]["count"], 3)
+    (w / "ledger.jsonl").write_text("\n".join(json.dumps(r) for r in merge_rate_rows) + "\n")
+    buf = io.StringIO()
+    report.run(w, as_json=True, use_git=False, out=buf)
+    check("run: json includes merge rate", json.loads(buf.getvalue()).get("merge_rate"), 0.5)
 finally:
     shutil.rmtree(w, ignore_errors=True)
 
