@@ -151,7 +151,13 @@ def build(rows, states=None, commits=None, since=None):
             continue
         rs = by_pr[n]
         reviews = {r.get("round") for r in rs if r.get("stage") == "verdict" and r.get("kind") == "review" and r.get("round")}
-        agent_secs = sum(float(r.get("secs") or 0) for r in rs if r.get("stage") == "agent")
+        agent_secs = 0.0
+        for r in rs:
+            if r.get("stage") == "agent":
+                try:
+                    agent_secs += float(r.get("secs") or 0)
+                except (TypeError, ValueError):
+                    continue
         first = next((_epoch(r.get("ts")) for r in rs if _epoch(r.get("ts"))), None)
         end = _epoch(final[n].get("ts"))
         merged.append({
