@@ -392,3 +392,25 @@ def remove_stage_home(path) -> None:
         shutil.rmtree(target)
     except OSError as exc:
         logging.getLogger(__name__).error("Could not remove stage HOME %s after retry: %s", target, exc)
+
+
+def make_stage_tmp(worktree, fresh=False, worktree_root=None):
+    """Return this stage worktree's temp folder, kept beside the worktree so Git never sees it."""
+    worktree = Path(worktree).resolve()
+    root = Path(worktree_root or CFG.worktree_root).resolve()
+    if worktree.parent != root:
+        raise ValueError(f"stage worktree must be directly under {root}")
+    path = worktree.with_name(worktree.name + ".tmp")
+    if fresh:
+        remove_stage_home(path)
+    path.mkdir(mode=0o700, exist_ok=True)
+    return path
+
+
+def remove_stage_tmp(worktree, worktree_root=None):
+    """Remove the temp folder paired with a stage worktree."""
+    worktree = Path(worktree).resolve()
+    root = Path(worktree_root or CFG.worktree_root).resolve()
+    if worktree.parent != root:
+        return
+    remove_stage_home(worktree.with_name(worktree.name + ".tmp"))

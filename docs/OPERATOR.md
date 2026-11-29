@@ -44,6 +44,9 @@ agent-kit as a `json:`-prefixed JSON array in `KIT_CHECKS`; existing comma-separ
    by a fresh agent whose brief carries a block about this one PR. Line 1 of `ui-verdict.md` is `PASS`,
    `FAIL` or `STACK-BROKEN`. FAIL → UI fixer and only the vision review reruns (cap `max_ui`, 3). PASS →
    the screenshots are posted on the PR and it waits for a person (`AWAIT-HUMAN`).
+   The kit's `pr-chain.toml` uses `examples/kit_ui_stack.py`: it starts this checkout's Board against a
+   disposable work folder with sample PRs, issues, ledger rows and gate screenshots, plus a local `gh` fixture.
+   Other projects keep their own `[ui] stack_script`; it must start the PR worktree and return its loopback URL.
 6. Required CI, then merge (approve as the non-author account from `[accounts] approver_of`, merge
    commit). A person's approval (the `[labels] human_approved` label after the gate comment) stands for
    the gate head and any base-only move of it on every later run. If that approver cannot write commit
@@ -170,6 +173,8 @@ spec](specs/17-managed-updates.md) for the trust, recovery and unsupported-platf
   recorded. Compare the TRIPWIRE ledger row with `<work>/backup/` before removing STOP.
 - Agents get no GitHub credentials and a scratch HOME. No force push, no rebase, no admin merge, never
   `gpt-6-astra`.
+- Agents and commands run from a stage worktree use a private temp folder beside that worktree. Removing the worktree removes
+  the temp folder too; `pr-chain doctor` reports when system temp usage is above 80%.
 - `<work>/exclude.txt` lists PRs `pick` must skip, one per line as `<pr> <reason>`.
 - A finished chain removes its worktrees and code indexes; `pr-chain doctor` runs the same sweep by hand.
 
