@@ -85,7 +85,7 @@ FIXKW = []  # keyword args of each fix() call: done_in = the reviewer already fi
 EXTRAS = []  # the `extra` text each review stage was handed, in order (last scenario only)
 def scenario(name, want, reviews=(("review", "PASS"), ("gate", "PASS")), fixes=(), uis=(), ci="GREEN", land="MERGED", ui=False,
              author="owner", prstate="OPEN", claim=True, stop=False, fold=True, cover=None, heads=None, red=(), rerun=(), **flags):
-    st = dict(head="h0", n=0)
+    st = dict(head=flags.pop("start_head", "h0"), n=0)
     info = dict(number=1, state=prstate, files=[{"path": "packages/kollabor-webui/frontend/src/App.tsx" if ui else "kollabor/x.py"}],
                 author={"login": author}, isCrossRepository=False, headRefName="pr", title="t", body="")
     shutil.rmtree(pc.WORK / "prs" / "1", ignore_errors=True)
@@ -183,6 +183,10 @@ scenario("reviewer wrote no verdict (replay, 9 times)", "NO-VERDICT", reviews=[(
 scenario("audit wrote no verdict", "NO-VERDICT", reviews=[R, ("gate", None)])
 scenario("main keeps moving before the review", "MAIN-MOVING", reviews=[("review", "BEHIND")] * 4)
 scenario("main keeps moving before the audit", "MAIN-MOVING", reviews=[R] + [("gate", "BEHIND")] * 6)
+# A new pushed head has no verdict yet: accumulated rests at the prior head must not park it before review.
+scenario("new head with rest_stop already reached gets a review before STUCK", "MERGED", reviews=[R, G],
+         start_head="h1", pre_state=dict(status="RESTING", head="h0", rest_total=7, redesigns=2,
+                                          rests={"h0": 7}, last_verdict="FAIL"))
 # a fixer that cannot fix a finding says why; the next reviewer weighs that evidence (replay #1012: an OS limit main shares)
 scenario("fixer blocked: the next reviewer weighs the fixer's evidence, then passes", "MERGED",
          reviews=[("review", "FAIL"), R, G], fixes=["fixer said BLOCKED P1 an OS limit main shares"])
@@ -684,6 +688,24 @@ shutil.rmtree(real.WORK / "prs" / "9", ignore_errors=True)
 real.self_changed = lambda wt, head: False
 real.review(9, 1, "review", "m", False, fix_too=True)
 check("review: the agent starts inside the pinned worktree, not the brief folder", bool(cwds) and cwds[0] == real.wt_for(real.WORK / "prs" / "9" / "r1-review"), True)
+
+# The fixer must fetch its PR head before adding a worktree for the raw head SHA.
+fetch_wt_order = []
+real.pr_info = lambda pr: dict(state="OPEN", isCrossRepository=False, headRefName="pr", title="t", body="",
+                              author={"login": "owner"}, files=[], closingIssuesReferences=[])
+real.branch_head = lambda info: "h0"
+real.fetch = lambda info: (fetch_wt_order.append("fetch") or "m")
+real.make_wt = lambda wt, head: (fetch_wt_order.append("worktree"), wt.mkdir(parents=True, exist_ok=True))
+real.contains_main = lambda head, main: True
+real.run_agent = lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("stop after worktree order"))
+(tmp / "verdict.md").write_text("FAIL\nhead h0\nFindings:\n- P1 x.py:1 - x - y\n")
+shutil.rmtree(real.WORK / "prs" / "9", ignore_errors=True)
+try:
+    real.fix(9, 1, "m", tmp / "verdict.md", "h0", None)
+except RuntimeError as e:
+    check("fix: fetch precedes worktree add for a PR head", fetch_wt_order, ["fetch", "worktree"])
+else:
+    check("fix: fetch precedes worktree add for a PR head", fetch_wt_order, ["fetch", "worktree"])
 real.run_agent = agent_pass
 for changed, want, kept in ((True, "FAIL", True), (False, "PASS", False)):
     shutil.rmtree(real.WORK / "prs" / "9", ignore_errors=True); drops.clear()
