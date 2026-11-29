@@ -35,7 +35,6 @@ change to `pr-chain.toml`, the `pr-chain` command or the work-folder layout bump
 - Issue builds no longer require 5 GB of available space; the <code>PR_CHAIN_<!-- -->DISK_<!-- -->FLOOR_GB</code> setting is gone (#42).
 
 ### Fixed
-- UI review screenshots are taken with animations disabled, so a resize or theme change is finished before the capture (#13).
 - Fold checks inherit the chain's filtered child environment (#2).
 - Required check names that contain a comma, such as `tests (ubuntu-latest, 3.11)`, stay whole through the config and
   agent-kit, so the chain sees those checks finish instead of waiting on CI forever (#19).
