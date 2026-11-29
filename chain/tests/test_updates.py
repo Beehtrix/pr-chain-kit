@@ -75,6 +75,31 @@ def race_worker(root, release, barrier, calls):
     updates.update(pathlib.Path(root))
 
 
+def run_under_ascii_locale(code, config_path):
+    """Run a child Python whose text encoding is ASCII (LANG=C, no UTF-8 mode), as an operator's shell may be."""
+    env = dict(os.environ, LANG="C", LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0",
+               PR_CHAIN_CONFIG=str(config_path))
+    return __import__("subprocess").run([sys.executable, "-B", "-c", code, str(ROOT), str(config_path)],
+                                        capture_output=True, env=env, timeout=60)
+
+
+def check_utf8_config_under_ascii_locale():
+    """An operator's UTF-8 comment in pr-chain.toml must not crash the managed loop, startup, or the CLI under an ASCII locale."""
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = pathlib.Path(tmp) / "pr-chain.toml"
+        cfg.write_text("# opérateur\n[updates]\nenabled = true\n", encoding="utf-8")
+        setup = "import sys\nsys.path.insert(0, sys.argv[1] + '/chain')\nimport config\n"
+        loop = run_under_ascii_locale(setup + "from pathlib import Path\n"
+                                      "config.CFG_PATH = Path(sys.argv[2])\nprint(config.updates_enabled())\n", cfg)
+        assert loop.returncode == 0 and loop.stdout.strip() == b"True", ("loop check", loop.stdout + loop.stderr)
+        startup = run_under_ascii_locale(setup + "config.configure_standalone()\nprint(config.CFG.updates_enabled)\n", cfg)
+        assert startup.returncode == 0 and startup.stdout.strip() == b"True", ("startup load", startup.stdout + startup.stderr)
+        cli = run_under_ascii_locale("import sys\nsys.path.insert(0, sys.argv[1])\nfrom pr_chain_kit import updates\n"
+                                     "updates.set_enabled(False)\n", cfg)
+        assert cli.returncode == 0 and cfg.read_text(encoding="utf-8") == "# opérateur\n[updates]\nenabled = false\n", \
+            ("disable", cli.stderr)
+
+
 def main():
     base, root = fixture()
     # The installed entrypoint hands its arguments to the real CLI unchanged (python -c already leaves them in sys.argv[1:]).
@@ -169,6 +194,7 @@ def main():
         os.environ.pop("PR_CHAIN_CONFIG", None)
     else:
         os.environ["PR_CHAIN_CONFIG"] = old_config
+    check_utf8_config_under_ascii_locale()
     print("updates: install/default-off/no-release/offline/verification rollback/interrupted activation/race/data preservation: ok")
 
 
