@@ -2418,9 +2418,10 @@ def build_issue(n, a):
         changed = sh("git", "-C", str(wt), "diff", "--name-only", f"{main}..{head}").stdout.split()
         if any(c in CFG.changelog_forbidden for c in changed):
             return issue_end(n, "BUILD-FAILED", "builder edited a CHANGELOG file")
-        frag = [c for c in changed if re.fullmatch(rf"{re.escape(CFG.fragment_dir)}/{n}\.[\w-]+\.md", c)]
-        if not any(re.search(rf"^- .*\(#{n}\)\.?\s*$", (wt / c).read_text(), re.M) for c in frag):
-            return issue_end(n, "BUILD-FAILED", f"no changes/{n}.<section>.md fragment with a '- ... (#{n})' bullet")
+        if CFG.fragment_dir:
+            frag = [c for c in changed if re.fullmatch(rf"{re.escape(CFG.fragment_dir)}/{n}\.[\w-]+\.md", c)]
+            if not any(re.search(rf"^- .*\(#{n}\)\.?\s*$", (wt / c).read_text(), re.M) for c in frag):
+                return issue_end(n, "BUILD-FAILED", f"no changes/{n}.<section>.md fragment with a '- ... (#{n})' bullet")
         if not any("test" in c for c in changed):
             return issue_end(n, "BUILD-FAILED", "no test file in the change (red-first needs a regression test)")
         flagged = redfirst_flags(wt, main, head)
