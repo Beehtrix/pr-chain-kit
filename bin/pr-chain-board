@@ -1512,7 +1512,7 @@ def pr_detail(n, fresh=False):
 
 def screens_of(n):
     """Return the in-work-folder PNGs beside a PR's recorded ui_verdict, or None."""
-    pr_root = (WORK / "prs" / str(n)).resolve()
+    pr_root = (WORK / "prs").resolve() / str(n)  # resolve the parent only: a symlinked PR folder must not move the boundary
     try:
         state = json.loads((WORK / "prs" / str(n) / "STATE.json").read_text())
         ui_vp = state.get("ui_vp")
@@ -1533,7 +1533,7 @@ def screens_of(n):
 
 def shot_file(n, round_name, file_name):
     """Resolve a screenshot only when its regular file stays inside this PR folder."""
-    pr_root = (WORK / "prs" / str(n)).resolve()
+    pr_root = (WORK / "prs").resolve() / str(n)  # resolve the parent only: a symlinked PR folder must not move the boundary
     try:
         path = (WORK / "prs" / str(n) / round_name / "shots" / file_name).resolve()
         path.relative_to(pr_root)
@@ -1580,6 +1580,7 @@ def approve(n, body, origin=None, host=None):
     except Exception as e:
         return 400, {"error": f"could not add the {CONF.human_label} label: {str(e)[:200]}"}
     gh_cache.pop(f"pr:{n}", None)
+    gh_save()  # drop the pre-label copy from the saved cache too, so a board restart cannot show it
     row = {"pr": n, "stage": "board-approve", "head": gate_head,
            "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")}
     saved = f"approved: {CONF.human_label} added at {gate_head[:8]}; the chain lands it on its next resume"
