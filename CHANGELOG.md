@@ -34,6 +34,7 @@ change to `pr-chain.toml`, the `pr-chain` command or the work-folder layout bump
 ### Fixed
 - Required check names that contain a comma, such as `tests (ubuntu-latest, 3.11)`, stay whole through the config and
   agent-kit, so the chain sees those checks finish instead of waiting on CI forever (#19).
+- Issue builds no longer require changelog fragments when `[changelog] fragment_dir` is empty (#32).
 - A new human gate removes an older `human-approved` label and says so in its comment. The gate only counts a label
   added after it, so an old one never approved the new head but made the PR look approved.
 - `pr-chain-loop` with no repo set (or only the template `owner/name`) exits 0 with a message naming the repo setting; it used
