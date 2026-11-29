@@ -68,6 +68,11 @@ check("merge rate rendered with counts", "Merge rate: 50% (1 of 2)" in report.re
 for odd_key in ("9" * 5000, "\u00b2", "\u0661"):
     odd_rep = report.build([{"pr": odd_key, "stage": "end", "status": "MERGED", "ts": ts(1)}])
     check(f"odd digit-string PR key is not a PR: {odd_key[:6]!r}", odd_rep["prs_seen"], 0)
+# Rests and errors count every end row, like "End rows": a PR that rested, then merged, still rested once
+rested_then_merged = report.build([{"pr": 77, "stage": "end", "status": "RESTING", "ts": ts(1)},
+                                   {"pr": 77, "stage": "end", "status": "MERGED", "ts": ts(2)}])
+check("rest before a merge is still one rest event", rested_then_merged["rests"]["total"], 1)
+check("rests line says retries are included", "Rests (RESTING end rows, retries included): 1 across 1 PRs." in report.render(rested_then_merged), True)
 check("non-PR key counted, not a PR", rep["data_checks"]["rows_on_non_pr_keys"], 1)
 check("ERROR on a non-PR key is not counted", rep["errors"], {"total": 0, "causes": {}})
 check("ERROR cause: dirty train worktree", report.error_cause("fold.py failed rc=3: STOP: train worktree is dirty; finish"), "fold: train worktree dirty")
