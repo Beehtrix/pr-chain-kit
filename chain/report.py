@@ -26,7 +26,7 @@ def _epoch(ts):
     """Ledger rows carry local wall-clock time (time.strftime, no zone). mktime reads it in this machine's zone."""
     try:
         return time.mktime(time.strptime(ts, "%Y-%m-%dT%H:%M:%S"))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -71,7 +71,9 @@ def load_states(work):
         if not sp.parent.name.isdigit():
             continue
         try:
-            out[int(sp.parent.name)] = json.loads(sp.read_text())
+            state = json.loads(sp.read_text())
+            if isinstance(state, dict):
+                out[int(sp.parent.name)] = state
         except (OSError, ValueError):
             continue
     return out
@@ -128,7 +130,7 @@ def _mean(xs):
 def build(rows, states=None, commits=None, since=None):
     """The report as a plain dict. `rows` is the ledger in file order, `states` {pr: STATE}, `commits` the output of
     git_history() or None when git was not read. `since` is an epoch: rows older than it are ignored."""
-    states = states or {}
+    states = {n: st for n, st in (states or {}).items() if isinstance(st, dict)}
     if since is not None:
         rows = [r for r in rows if (_epoch(r.get("ts")) or 0) >= since]
 
@@ -169,7 +171,7 @@ def build(rows, states=None, commits=None, since=None):
                     secs = float(raw_secs or 0)
                     if math.isfinite(secs) and math.isfinite(agent_secs + secs):
                         agent_secs += secs
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     continue
         first = next((_epoch(r.get("ts")) for r in rs if _epoch(r.get("ts"))), None)
         end = _epoch(final[n].get("ts"))
@@ -189,14 +191,15 @@ def build(rows, states=None, commits=None, since=None):
             if r.get("status") == "RESTING":
                 why = r.get("why")
                 why = why[:160] if isinstance(why, str) else ""
-                rests.append({"pr": n, "ts": r.get("ts"), "cause": rest_cause(r.get("why")), "why": why})
+                ts = r.get("ts")
+                rests.append({"pr": n, "ts": ts if _epoch(ts) is not None else None, "cause": rest_cause(r.get("why")), "why": why})
             elif r.get("status") == "ERROR":
                 errors[error_cause(r.get("why"))] += 1
 
     out = {
         "rows": len(rows),
-        "first_ts": rows[0].get("ts") if rows else None,
-        "last_ts": rows[-1].get("ts") if rows else None,
+        "first_ts": next((r.get("ts") for r in rows if _epoch(r.get("ts")) is not None), None),
+        "last_ts": next((r.get("ts") for r in reversed(rows) if _epoch(r.get("ts")) is not None), None),
         "prs_seen": len(by_pr),
         "prs_with_end": len(final),
         "end_mix": dict(end_mix.most_common()),
