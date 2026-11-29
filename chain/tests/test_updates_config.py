@@ -35,6 +35,20 @@ def main():
             else:
                 raise AssertionError("setting updates in a malformed table must fail with an actionable refusal")
             assert path.read_text(encoding="utf-8") == 'updates = "false"\n'
+            for source, expected in (
+                ('[updates]\n"enabled" = false\n', {"updates": {"enabled": True}}),
+                ('updates = { enabled = false, channel = "stable" }\n',
+                 {"updates": {"enabled": True, "channel": "stable"}}),
+            ):
+                path.write_text(source, encoding="utf-8")
+                updates.set_enabled(True)
+                import tomllib
+                actual = tomllib.loads(path.read_text(encoding="utf-8"))
+                assert actual == expected, (source, actual)
+                updates.set_enabled(False)
+                actual = tomllib.loads(path.read_text(encoding="utf-8"))
+                expected["updates"]["enabled"] = False
+                assert actual == expected, (source, actual)
         print("updates config: only boolean true enables automatic updates: ok")
     finally:
         config.CFG_PATH = original
