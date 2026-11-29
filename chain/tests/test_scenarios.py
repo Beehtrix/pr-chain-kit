@@ -285,12 +285,15 @@ scenario("rested twice and round 1 is a fixer job: the later review still gets t
 check("class history survives a fixer round (replay #1036 10:39)", bool(EXTRAS) and "git aliases run programs" in EXTRAS[0], True)
 # STUCK is not the end: a strong redesign agent takes the whole finding history first
 left = scenario("rested six times: a redesign agent fixes the class, then review, audit, merge", "MERGED",
-                pre_state=dict(status="RESTING", head="h0", rest_total=6), pre_files=old, fixes=["OK"])
+                pre_state=dict(status="RESTING", head="h0", reviewed_head="h0", last_verdict="FAIL", rest_total=6),
+                pre_files=old, fixes=["OK"])
 check("redesign: the first fix ran with the redesign brief", bool(FIXKW) and FIXKW[0].get("prompt") == "redesign.md", True)
 check("redesign: the rest count starts over after a pushed redesign", json.loads(pc.state_path(1).read_text()).get("rest_total"), 0)
-scenario("redesign tried twice already: STUCK, no more agent runs", "STUCK", pre_state=dict(status="RESTING", head="h0", rest_total=6, redesigns=2),
+scenario("redesign tried twice already: STUCK, no more agent runs", "STUCK",
+         pre_state=dict(status="RESTING", head="h0", reviewed_head="h0", last_verdict="FAIL", rest_total=6, redesigns=2),
          pre_files=old, reviews=[])
-scenario("the redesign agent is blocked: STUCK", "STUCK", pre_state=dict(status="RESTING", head="h0", rest_total=6), pre_files=old,
+scenario("the redesign agent is blocked: STUCK", "STUCK",
+         pre_state=dict(status="RESTING", head="h0", reviewed_head="h0", last_verdict="FAIL", rest_total=6), pre_files=old,
          reviews=[], fixes=["fixer said BLOCKED the class needs a product decision"])
 # STUCK means this head is unfixable as designed, not that the PR is cursed: a real new push lifts it
 scenario("STUCK at an old head: a real new push lifts it, then review, gate, merge", "MERGED",
@@ -305,7 +308,8 @@ left = scenario("a person removed chain/needs-person: every counter starts over,
 st1 = json.loads(pc.state_path(1).read_text())
 check("NEEDS-PERSON released: counters start over", (st1.get("rest_total"), st1.get("redesigns"), st1.get("stuck_lifts")), (0, 0, 0))
 GH_CALLS.clear()
-scenario("going STUCK labels the PR and says why once", "STUCK", pre_state=dict(status="RESTING", head="h0", rest_total=6, redesigns=2),
+scenario("going STUCK labels the PR and says why once", "STUCK",
+         pre_state=dict(status="RESTING", head="h0", reviewed_head="h0", last_verdict="FAIL", rest_total=6, redesigns=2),
          pre_files=old, reviews=[])
 check("STUCK: chain/stuck label added", [c[-1] for c in GH_CALLS if c[:3] == ("gh", "pr", "edit") and "--add-label" in c], ["chain/stuck"])
 check("STUCK: one comment on the PR", sum(1 for c in GH_CALLS if c[:3] == ("gh", "pr", "comment")), 1)
@@ -361,7 +365,8 @@ for run in range(60):
     pre = {k: v for k, v in st.items() if k not in ("rest_until", "status")} | {"status": st.get("status", "RESTING"), "head": "h0"}
     if st.get("status") == "STUCK":
         pre["stuck_head"] = "pushed-by-a-person"  # what a person's push looks like to the next run
-    redesign = st.get("status") != "STUCK" and (st.get("rest_total") or 0) >= pc.REST_STOP  # a lift resets the counts first and (st.get("redesigns") or 0) < pc.REDESIGN_TRIES
+    redesign = (st.get("status") != "STUCK" and (st.get("rest_total") or 0) >= pc.REST_STOP
+                and st.get("reviewed_head") == "h0" and st.get("last_verdict") == "FAIL")
     GH_CALLS.clear()
     scenario(f"treadmill run {run + 1}", None, pre_state=pre, max_rounds=1, reviews=[] if redesign else [F],
              fixes=["fixer said BLOCKED the class needs a product decision"] if redesign else ["OK"])
