@@ -42,10 +42,12 @@ def test_launch_is_serialized_with_activation():
         new.mkdir()
         (root / "state").mkdir()
         (root / "current").symlink_to(pathlib.Path("releases/v1"))
+        launch_started = threading.Event()
         writer_attempting = threading.Event()
         calls = []
 
         def activate():
+            assert launch_started.wait(1)
             writer_attempting.set()
             with (root / "state" / "update.lock").open("a") as lock:
                 import fcntl
@@ -56,6 +58,7 @@ def test_launch_is_serialized_with_activation():
 
         def launch():
             calls.append("old-release-work")
+            launch_started.set()
             assert writer_attempting.wait(1)
             time.sleep(0.05)
             assert (root / "current").resolve() == old, "activation crossed an in-flight launch"
