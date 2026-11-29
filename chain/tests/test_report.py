@@ -167,5 +167,35 @@ except (TypeError, ValueError, OverflowError):
     got_finite_secs = "crashed"
 check("non-finite agent duration is ignored", got_finite_secs, 0.0)
 
+try:
+    malformed_work = pathlib.Path(tempfile.mkdtemp(prefix="report-state--prc"))
+    (malformed_work / "prs/41").mkdir(parents=True)
+    (malformed_work / "prs/41/STATE.json").write_text("[]")
+    malformed_state = report.build(
+        [{"pr": 41, "stage": "end", "status": "MERGED", "ts": ts(20)}],
+        states=report.load_states(malformed_work),
+    )
+    got_state_count = malformed_state["data_checks"]["state_files"]
+except (AttributeError, TypeError, ValueError):
+    got_state_count = "crashed"
+finally:
+    shutil.rmtree(malformed_work, ignore_errors=True)
+check("non-object STATE JSON is ignored", got_state_count, 0)
+
+try:
+    huge_secs = report.build([
+        {"pr": 42, "stage": "agent", "secs": 10**400, "ts": ts(20)},
+        {"pr": 42, "stage": "end", "status": "MERGED", "ts": ts(20, 1)},
+    ])
+    got_huge_secs = huge_secs["merged"][0]["agent_min"]
+except (TypeError, ValueError, OverflowError):
+    got_huge_secs = "crashed"
+check("oversized agent duration is ignored", got_huge_secs, 0.0)
+
+malformed_ts = report.build([
+    {"pr": 43, "stage": "end", "status": "RESTING", "why": "manual", "ts": ["bad"]},
+])
+check("malformed timestamps do not leak into report fields", (malformed_ts["first_ts"], malformed_ts["last_ts"], malformed_ts["rests"]["items"][0]["ts"]), (None, None, None))
+
 print("\nall ok" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
