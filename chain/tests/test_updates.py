@@ -110,7 +110,7 @@ def enable_edit(text, enabled=True):
         error = None
         try:
             updates.set_enabled(enabled)
-        except Exception as exc:
+        except (OSError, ValueError) as exc:  # refusals are ValueErrors (TOML, encoding, or the guard); a bug is not
             error = exc
         finally:
             if old_config is None:
