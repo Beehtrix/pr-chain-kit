@@ -120,5 +120,16 @@ try:
 finally:
     shutil.rmtree(w, ignore_errors=True)
 
+# Hand-edited JSON can be structurally valid while carrying a bad duration.
+try:
+    malformed_secs = report.build([
+        {"pr": 20, "stage": "agent", "secs": "oops", "ts": ts(20)},
+        {"pr": 20, "stage": "end", "status": "MERGED", "ts": ts(20, 1)},
+    ])
+    got_agent_min = malformed_secs["merged"][0]["agent_min"]
+except (TypeError, ValueError):
+    got_agent_min = "crashed"
+check("nonnumeric agent duration does not crash report", got_agent_min, 0.0)
+
 print("\nall ok" if not fails else f"\n{len(fails)} failed: {fails}")
 sys.exit(1 if fails else 0)
