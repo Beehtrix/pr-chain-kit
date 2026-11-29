@@ -100,6 +100,44 @@ def check_utf8_config_under_ascii_locale():
             ("disable", cli.stderr)
 
 
+def enable_edit(text, enabled=True):
+    """Apply updates.set_enabled to a config holding `text`; return the file afterwards and the error, if any."""
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = pathlib.Path(tmp) / "pr-chain.toml"
+        cfg.write_text(text, encoding="utf-8")
+        old_config = os.environ.get("PR_CHAIN_CONFIG")
+        os.environ["PR_CHAIN_CONFIG"] = str(cfg)
+        error = None
+        try:
+            updates.set_enabled(enabled)
+        except Exception as exc:
+            error = exc
+        finally:
+            if old_config is None:
+                os.environ.pop("PR_CHAIN_CONFIG", None)
+            else:
+                os.environ["PR_CHAIN_CONFIG"] = old_config
+        return cfg.read_text(encoding="utf-8"), error
+
+
+def check_enable_disable_edits():
+    """Enable and disable change the setting in place for valid indented or commented [updates] TOML, never in another table."""
+    import tomllib
+    for text, enabled in [("[updates]\n  enabled = false\n", True), ("[updates]\n\tenabled = true\n", False),
+                          ("  [updates]\n  enabled = false\n", True), ("[updates] # opt-in\nenabled = true\n", False),
+                          ("  [updates]\n", True)]:
+        out, error = enable_edit(text, enabled)
+        assert error is None and tomllib.loads(out) == {"updates": {"enabled": enabled}}, (text, out, error)
+    # An indented table after [updates] owns its keys: the setting goes into [updates], not into [other].
+    out, error = enable_edit("[updates]\n  [other]\nenabled = 1\n")
+    assert error is None and tomllib.loads(out) == {"updates": {"enabled": True}, "other": {"enabled": 1}}, (out, error)
+    assert type(tomllib.loads(out)["other"]["enabled"]) is int, out
+    # A header this editor does not recognise must make it refuse, never rewrite another table's key.
+    text = '[updates]\n["a]b"]\nenabled = 1\n'
+    out, error = enable_edit(text)
+    assert error is not None and out == text, (out, error)
+
+
 def main():
     base, root = fixture()
     # The installed entrypoint hands its arguments to the real CLI unchanged (python -c already leaves them in sys.argv[1:]).
@@ -195,6 +233,7 @@ def main():
     else:
         os.environ["PR_CHAIN_CONFIG"] = old_config
     check_utf8_config_under_ascii_locale()
+    check_enable_disable_edits()
     print("updates: install/default-off/no-release/offline/verification rollback/interrupted activation/race/data preservation: ok")
 
 
