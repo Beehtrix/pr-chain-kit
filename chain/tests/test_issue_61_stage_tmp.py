@@ -31,6 +31,10 @@ assert child["tmpdir"] == str(expected), child
 assert child["tmp"] == str(expected) and child["temp"] == str(expected), child
 assert child["actual"] == str(expected), child
 assert expected.is_dir(), f"stage temp folder was not created: {expected}"
+command = pc.sh(sys.executable, "-c",
+                "import json,os,tempfile; print(json.dumps([os.getenv('TMPDIR'),os.getenv('TMP'),"
+                "os.getenv('TEMP'),tempfile.gettempdir()]))", cwd=stage)
+assert json.loads(command.stdout) == [str(expected)] * 4, command.stdout
 
 pc.stop_procs_in = lambda path: []
 pc.sh = lambda *args, **kwargs: __import__("subprocess").CompletedProcess(args, 0, "", "")
