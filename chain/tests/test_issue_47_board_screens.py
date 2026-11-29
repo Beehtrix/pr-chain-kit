@@ -161,6 +161,8 @@ assert api("/api/pr/1580")["screens"] is None
 put("prs/1580/STATE.json", json.dumps({"status": "AWAIT-HUMAN", "gate_head": H1, "ui_vp": str(WORK / "prs/1580/r1-ui/ui-verdict")}))
 
 # Approval rejects cross-origin, incorrect head, wrong state, and a moved PR head.
+GH_WRITES.clear()
+put("ledger.jsonl", "")
 st, result = approve({"head": H1}, "http://attacker.example")
 assert st == 403, (st, result)
 st, result = approve({"head": H2})
@@ -173,6 +175,8 @@ PR["headRefOid"] = H2
 st, result = approve({"head": H1})
 assert st in (400, 409) and "moved" in result.get("error", "") and H2[:8] in result["error"], (st, result)
 PR["headRefOid"] = H1
+# A refusal adds no label and no ledger row (the fresh head read refreshes the read cache, as every page load does).
+assert not GH_WRITES and (WORK / "ledger.jsonl").read_text() == "", (GH_WRITES, (WORK / "ledger.jsonl").read_text())
 
 # A pre-existing approval is idempotent; a new approval writes the label and one ledger row.
 PR["labels"] = [{"name": LABEL}]
