@@ -210,11 +210,16 @@ def _validate(root: Path, release: Path, expected: str) -> None:
         raise RuntimeError("managed activation did not select the validated release")
     board_probe = """import importlib.machinery, importlib.util, sys, urllib.request
 from http.server import ThreadingHTTPServer
+import socketserver
 from threading import Thread
 sys.path.insert(0, sys.argv[1] + '/chain')
 loader=importlib.machinery.SourceFileLoader('pr_chain_board_probe', sys.argv[1] + '/bin/pr-chain-board')
 spec=importlib.util.spec_from_loader(loader.name, loader); board=importlib.util.module_from_spec(spec); loader.exec_module(board)
-server=ThreadingHTTPServer(('127.0.0.1', 0), board.H); Thread(target=server.serve_forever, daemon=True).start()
+class ProbeServer(ThreadingHTTPServer):
+ def server_bind(self):
+  socketserver.TCPServer.server_bind(self)
+  self.server_name, self.server_port = self.server_address
+server=ProbeServer(('127.0.0.1', 0), board.H); Thread(target=server.serve_forever, daemon=True).start()
 try:
  for route in ('/', '/config', '/wiki', '/spend', '/prs', '/issues'):
   with urllib.request.urlopen('http://127.0.0.1:%d%s' % (server.server_port, route), timeout=3) as response:
