@@ -11,7 +11,9 @@ for page_name in ("prs.html", "issues.html"):
     helper = re.search(r"function chainNote\(why\)\{(?P<body>.*?)\n\}", page, re.DOTALL)
     assert helper, f"{page_name} must include a chain note renderer"
     assert "Show full note" in helper["body"], f"{page_name} must provide an expand control"
-    assert "why" in helper["body"] and "esc(" in helper["body"], f"{page_name} must preserve escaped full text"
+    assert '<div class="chain-note-full">${esc(why)}</div>' in helper["body"], (
+        f"{page_name} must preserve the complete escaped reason in the expanded note"
+    )
     assert ".chain-note-preview" in page and "max-height" in page, f"{page_name} must constrain the preview"
 
 print("PASS")
