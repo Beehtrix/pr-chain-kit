@@ -20,7 +20,10 @@ atexit.register(shutil.rmtree, TMP, True)
 def child_running(pid):
     proc_stat = pathlib.Path(f"/proc/{pid}/stat")
     if proc_stat.exists():
-        return proc_stat.read_text().split(") ", 1)[1][0] != "Z"
+        try:
+            return proc_stat.read_text().split(") ", 1)[1][0] != "Z"
+        except FileNotFoundError:
+            pass
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
