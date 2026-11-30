@@ -64,6 +64,9 @@ if shutil.which("bwrap"):
     assert result.returncode == 0, result.stderr
     assert allowed.read_text() == "ok"
     assert not denied.exists(), "read-only profile must block writes outside its writable directories"
+rw_cmd = pc.readonly_agent_command("fix", ["agent"], outdir,
+                                   profile=dict(profile, permission_mode="read-write"))
+assert ["--dev-bind", "/", "/"] == rw_cmd[1:4], rw_cmd
 
 bad = dict(profile, backend="unavailable-container")
 try:
