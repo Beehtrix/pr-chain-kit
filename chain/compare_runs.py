@@ -20,7 +20,10 @@ def _git(repo: Path, *args: str, check: bool = True) -> str:
 def _spend_capped_command(template: str, limit: float) -> list[str]:
     """Add the provider's per-invocation budget option to a configured command."""
     template = template.replace("<brief.md>", "{brief}")
-    if re.search(r"\bcodex\s+exec\b", template):
+    if re.search(r"\bclaude\b", template):
+        if "--max-budget-usd" not in template:
+            template = re.sub(r"\bclaude\b", f"claude --max-budget-usd {limit}", template, count=1)
+    elif re.search(r"\bcodex\s+exec\b", template):
         additions = []
         if "--max-budget-usd" not in template:
             additions.extend(("--max-budget-usd", str(limit)))
@@ -31,11 +34,7 @@ def _spend_capped_command(template: str, limit: float) -> list[str]:
     command = shlex.split(template)
     if "{brief}" not in " ".join(command):
         raise ValueError("comparison command must contain <brief.md>")
-    if re.search(r"\bclaude\b", template):
-        command[command.index("claude") + 1:command.index("claude") + 1] = ["--max-budget-usd", str(limit)]
-    elif re.search(r"\bcodex\s+exec\b", template):
-        pass
-    else:
+    if not re.search(r"\b(?:claude|codex\s+exec)\b", template):
         raise ValueError("comparison commands must invoke Claude or Codex so the spend limit can be enforced")
     return command
 
