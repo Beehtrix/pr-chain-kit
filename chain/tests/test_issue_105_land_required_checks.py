@@ -97,6 +97,8 @@ def land(required_red=False, required_result="SUCCESS"):
 rc, out, calls, merged = land()
 check("optional FAILURE with required SUCCESS lands", (rc, merged), (0, True))
 check("optional red and skipped/neutral checks are not reported as required red", "not green: {'import-smoke'" in out, False)
+check("optional FAILURE is reported in the land output for the ledger",
+      "non-required checks red (not blocking): {'import-smoke': 'FAILURE'}" in out, True)
 
 rc, out, calls, merged = land(required_red=True)
 check("required FAILURE stops before approval or merge", (rc != 0, merged,
