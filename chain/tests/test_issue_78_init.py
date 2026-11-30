@@ -1,0 +1,43 @@
+"""Issue #78: init explains prerequisites, supports a no-write preview, and seeds safe defaults."""
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+def run_init(args=(), answers=(), path=""):
+    with tempfile.TemporaryDirectory(prefix="issue78-init-") as tmp:
+        home = pathlib.Path(tmp) / "home"
+        home.mkdir()
+        env = os.environ.copy()
+        env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), PATH=path,
+                   PYTHONPATH=str(ROOT))
+        result = subprocess.run([sys.executable, "-B", "-m", "pr_chain_kit.cli", "init", *args],
+                                input="\n".join(answers) + "\n", text=True, capture_output=True, env=env)
+        cfg_dir = home / ".config" / "pr-chain"
+        return result, cfg_dir
+
+
+# A dry run must be usable from a clean machine and name fixes for every missing prerequisite.
+answers = ("owner/project", "~/src/project", "alice", "review-bot", "ci/tests")
+result, cfg_dir = run_init(("--dry-run",), answers, path="")
+assert result.returncode == 0, result.stderr
+for requirement, remedy in (("Python", "install Python"), ("git", "install Git"),
+                            ("gh", "install GitHub CLI"), ("claude or codex", "install an agent CLI"),
+                            ("checkout", "git clone")):
+    assert requirement.lower() in result.stdout.lower(), result.stdout
+    assert remedy.lower() in result.stdout.lower(), result.stdout
+assert "dry run" in result.stdout.lower(), result.stdout
+assert not cfg_dir.exists(), "dry run wrote configuration files"
+
+# The normal path writes the interview answers and bounded defaults, with sandboxing enabled.
+result, cfg_dir = run_init((), answers, path=os.environ.get("PATH", ""))
+assert result.returncode == 0, result.stderr
+config = (cfg_dir / "pr-chain.toml").read_text()
+assert "daily_token_cap = 500000" in config, config
+assert "require_sandbox = true" in config, config
+assert 'slug = "owner/project"' in config, config
+print("issue 78 init checks, dry run, and defaults: ok")
