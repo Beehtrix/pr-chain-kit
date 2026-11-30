@@ -8,6 +8,15 @@ EFFORT_SCALE = {"low": 0.75, "medium": 1.0, "high": 1.5}
 STAGES = ("build", "review", "fix", "gate")
 
 
+def usable_metric(value):
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or value < 0:
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def samples(ledger, models):
     found = {role: [] for role in STAGES}
     try:
@@ -18,6 +27,8 @@ def samples(ledger, models):
         try:
             row = json.loads(line)
         except ValueError:
+            continue
+        if not isinstance(row, dict):
             continue
         role = row.get("role")
         if row.get("stage") != "agent" or role not in found:
@@ -31,7 +42,7 @@ def samples(ledger, models):
 
 def metric_range(rows, key, scale, factor):
     values = [row.get(key) for row in rows]
-    values = [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0]
+    values = [v for v in values if usable_metric(v)]
     if len(values) < MIN_SAMPLES:
         return None
     if key == "cost":
@@ -94,10 +105,10 @@ def render(result, models):
              "Recorded sample support:"]
     for role, rows in result["samples"].items():
         selected = models.get(role) or "any model"
-        support = ", ".join(f"{label}={sum(isinstance(row.get(key), (int, float)) and not isinstance(row.get(key), bool) and row[key] >= 0 for row in rows)}"
+        support = ", ".join(f"{label}={sum(usable_metric(row.get(key)) for row in rows)}"
                              for label, key in (("tokens", "tokens"), ("dollars", "cost"), ("time", "secs")))
-        enough = all(sum(isinstance(row.get(key), (int, float)) and not isinstance(row.get(key), bool) and row[key] >= 0
-                         for row in rows) >= MIN_SAMPLES for key in ("tokens", "cost", "secs"))
+        enough = all(sum(usable_metric(row.get(key)) for row in rows) >= MIN_SAMPLES
+                     for key in ("tokens", "cost", "secs"))
         if enough:
             lines.append(f"  {selected} ({len(rows)} runs); {role}: {len(rows)} runs ({support})")
         else:
