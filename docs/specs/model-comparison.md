@@ -1,7 +1,7 @@
 # Model and effort comparison runs
 
-Issue: #74  
-Status: Implemented  
+Issue: #74
+Status: Implemented
 Owner: pr-chain maintainers
 
 ## Problem
