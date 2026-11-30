@@ -60,6 +60,9 @@ missing or excessive. For a classic token it checks the required `repo` and `wor
 are not exposed by GitHub's user response, so the doctor reports them as unverifiable; use the token's GitHub settings to
 confirm repository selection, expiry, and permissions. The doctor never displays credential values.
 
+For a fine-grained token, set the shortest practical expiration, create and verify a replacement before expiry, update the
+host secret, then revoke the old token. Keep its repository selection limited to the repositories served by the instance.
+
 The minimum supported setup still uses one `[repo].slug` per chain process. A shared host can run separate configured
 processes for several repositories against the same App installation. Who may start or stop those processes, change
 budgets, or approve merges, and a cross-repository audit log, are future work.
