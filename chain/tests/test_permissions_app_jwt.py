@@ -21,7 +21,7 @@ token = permissions.app_jwt("42", key, now=1000, signer=lambda payload, private:
 header, claims, signature = [base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)) for part in token.split(".")]
 assert json.loads(header) == {"alg": "RS256", "typ": "JWT"}
 assert json.loads(claims) == {"iat": 940, "exp": 1540, "iss": "42"}
-assert signature == b"sig" and signed == [(b'{"alg":"RS256","typ":"JWT"}.', key)]
+assert signature == b"sig" and signed == [(".".join(token.split(".")[:2]).encode(), key)]
 
 printed = []
 calls = []
