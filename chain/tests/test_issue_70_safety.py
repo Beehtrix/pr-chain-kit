@@ -33,13 +33,11 @@ def child_running(pid):
 
 stat_path = pathlib.Path("/proc/123/stat")
 exists = pathlib.Path.exists
-read_text = pathlib.Path.read_text
-with mock.patch.object(pathlib.Path, "exists", lambda path: True if path == stat_path else exists(path)), \
-        mock.patch.object(pathlib.Path, "read_text",
-                          lambda path, *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError())
-                          if path == stat_path else read_text(path, *args, **kwargs)), \
-        mock.patch.object(os, "kill", side_effect=ProcessLookupError):
-    assert not child_running(123)
+for error in (FileNotFoundError, ProcessLookupError):
+    with mock.patch.object(pathlib.Path, "exists", lambda path: True if path == stat_path else exists(path)), \
+            mock.patch.object(pathlib.Path, "read_text", side_effect=error), \
+            mock.patch.object(os, "kill", side_effect=ProcessLookupError):
+        assert not child_running(123)
 
 os.environ.update(PR_CHAIN_CONFIG=str(ROOT / "chain/tests/test-config.toml"), KIT_WORK=str(TMP / "work"),
                   PR_CHAIN_WT_ROOT=str(TMP / "wt"))
