@@ -62,8 +62,13 @@ def staged_findings(root, command):
 
 def install_hook(root, python, script):
     subprocess.run(["git", "config", "extensions.worktreeConfig", "true"], cwd=root, check=True)
-    subprocess.run(["git", "config", "--worktree", "core.hooksPath", ".pr-chain-hooks"], cwd=root, check=True)
-    hook = Path(root, ".pr-chain-hooks", "pre-commit")
+    git_dir = subprocess.run(
+        ["git", "rev-parse", "--absolute-git-dir"], cwd=root,
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    hooks_dir = Path(git_dir, "pr-chain-hooks")
+    subprocess.run(["git", "config", "--worktree", "core.hooksPath", str(hooks_dir)], cwd=root, check=True)
+    hook = hooks_dir / "pre-commit"
     hook.parent.mkdir(parents=True, exist_ok=True)
     hook.write_text(
         "#!/bin/sh\n"
