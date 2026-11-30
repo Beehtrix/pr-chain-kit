@@ -1,5 +1,11 @@
 """Malformed ledger data should not crash issue spend simulation."""
 import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from chain.spend_simulate import estimate
 
@@ -20,3 +26,7 @@ def test_non_finite_metric_is_not_usable(tmp_path):
     ledger.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
     result = estimate([12], ledger, {}, review_rounds=1)
     assert result["totals"]["tokens"] is None
+
+
+if __name__ == "__main__":  # CI runs every test file as a script
+    raise SystemExit(pytest.main([__file__, "-q", "-p", "no:cacheprovider"]))
