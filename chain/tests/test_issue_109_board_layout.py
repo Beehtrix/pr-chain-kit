@@ -17,4 +17,7 @@ for rule in (".lr .t{", ".lr .s{", ".why{"):
     body = page.split(rule, 1)[1].split("}", 1)[0]
     assert "ellipsis" not in body and "line-clamp" not in body, f"{rule} must show all of its text"
 has("@media(max-width:700px){.lst{max-height:none}}", "phone lists must show whole rows")
+repo_js = (Path(__file__).resolve().parents[1] / "board" / "repo.js").read_text(encoding="utf-8")
+assert ".top .brand{flex-wrap:wrap" in repo_js, "the board tabs must wrap instead of being cut off"
+assert "bar.className = 'bar'" in repo_js, "phone titles hide the separator bars"
 print("ok  board layout (issue 109)")
