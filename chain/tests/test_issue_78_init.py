@@ -1,7 +1,7 @@
 """Issue #78: init explains prerequisites, supports a no-write preview, and seeds safe defaults."""
+import atexit
 import os
 import pathlib
-import atexit
 import shutil
 import subprocess
 import sys
@@ -27,7 +27,7 @@ def run_init(args=(), answers=(), path=""):
     env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), PATH=path,
                PYTHONPATH=str(ROOT))
     result = subprocess.run([sys.executable, "-B", "-m", "pr_chain_kit.cli", "init", *args],
-                            input="\n".join(answers) + "\n", text=True, capture_output=True, env=env)
+                            check=False, input="\n".join(answers) + "\n", text=True, capture_output=True, env=env)
     cfg_dir = home / ".config" / "pr-chain"
     return result, cfg_dir
 
