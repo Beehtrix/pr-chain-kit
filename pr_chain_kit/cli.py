@@ -77,7 +77,8 @@ def init(args):
         missing.append("claude or codex CLI (install an agent CLI)")
     if not Path(checkout).expanduser().is_dir():
         clone_url = shlex.quote(f"https://github.com/{slug}.git")
-        clone_path = checkout if checkout.startswith("~/") else shlex.quote(str(Path(checkout).expanduser()))
+        clone_path = ("~/" + shlex.quote(checkout[2:]) if checkout.startswith("~/")
+                      else shlex.quote(str(Path(checkout).expanduser())))
         missing.append(f"local checkout (git clone {clone_url} {clone_path})")
     print("missing: " + "; ".join(missing) if missing else "Python, GitHub CLI login, git, agent CLI, and checkout found")
     if dry_run:
