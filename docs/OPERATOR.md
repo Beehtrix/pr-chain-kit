@@ -46,11 +46,13 @@ statuses or push changes to workflow files. The doctor accepts these two known o
 corresponding workflow does not use it. It reports all other grants beyond the required set as excessive.
 
 Put the App installation credential in the host's secret manager and expose it to the `pr-chain` process as `GH_TOKEN`
-or `GITHUB_TOKEN`. Never put a token or private key in `pr-chain.toml`, a repository, a command argument, or a log. Use
-short-lived installation tokens; renew them before their one-hour expiry. Store the App private key only in the secret
-manager, rotate it by adding a replacement key in GitHub, updating the secret, confirming the service can authenticate,
-then removing the old key. Limit the installation to selected repositories and revisit its permissions when the workflow
-changes.
+or `GITHUB_TOKEN`. For the permissions doctor, also expose `PR_CHAIN_GITHUB_APP_ID` and
+`PR_CHAIN_GITHUB_APP_PRIVATE_KEY` from that secret manager. The doctor signs a short-lived App JWT in memory to read the
+installation permission map; it does not save the JWT or key. Never put a token or private key in `pr-chain.toml`, a
+repository, a command argument, or a log. Use short-lived installation tokens; renew them before their one-hour expiry.
+Store the App private key only in the secret manager, rotate it by adding a replacement key in GitHub, updating the
+secret, confirming the service can authenticate, then removing the old key. Limit the installation to selected
+repositories and revisit its permissions when the workflow changes.
 
 For setup, create a GitHub App owned by the organization, set the repository permissions above, install it on the
 selected repositories, and configure the host's secret manager to mint and refresh installation tokens. The kit does not

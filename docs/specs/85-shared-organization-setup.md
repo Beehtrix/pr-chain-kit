@@ -14,7 +14,7 @@ Check the configured GitHub credential for the configured repository, report mis
 `pr-chain permissions` prints the configured repository, detected credential type, and each missing, excessive, or unverifiable permission. It exits zero only when the grants it can inspect match the required set.
 
 ## Contract
-The command uses the existing `[repo].slug` and `[tools].gh` settings. `gh` reads its credential from its credential store or `GH_TOKEN` / `GITHUB_TOKEN`; the doctor does not read, print, persist, or pass token values in arguments. GitHub App installation grants and classic OAuth scopes are inspected from response metadata. Fine-grained token grants are not enumerable from the user response and are reported as unverifiable. Required App permissions are contents:write, pull_requests:write, issues:write, checks:read, and implicit metadata:read. Classic token scopes are repo and workflow.
+The command uses the existing `[repo].slug` and `[tools].gh` settings. `gh` reads its credential from its credential store or `GH_TOKEN` / `GITHUB_TOKEN`; App inspection uses `PR_CHAIN_GITHUB_APP_ID` and `PR_CHAIN_GITHUB_APP_PRIVATE_KEY` to sign a short-lived JWT in memory. The doctor does not read, print, persist, or pass token values in arguments. GitHub App installation grants and classic OAuth scopes are inspected from response metadata. Fine-grained token grants are not enumerable from the user response and are reported as unverifiable. Required App permissions are contents:write, pull_requests:write, issues:write, checks:read, and implicit metadata:read. Classic token scopes are repo and workflow.
 
 ## Scenarios
 - If an App grant is below a required level, then the doctor names that permission as missing.
@@ -40,7 +40,7 @@ The command uses the existing `[repo].slug` and `[tools].gh` settings. `gh` read
 - Keep roles and audit events out of this slice, as the issue explicitly defers them.
 
 ## Test plan
-Red-first standalone test `chain/tests/test_permissions_doctor.py`: fake GitHub CLI responses cover missing and excessive App grants, classic scopes, successful App checks, and token secrecy. Run with the repository's standalone test convention; no network or real credentials.
+Red-first standalone tests `chain/tests/test_permissions_doctor.py` and `chain/tests/test_permissions_app_jwt.py`: fake GitHub CLI responses and signer cover missing and excessive App grants, classic scopes, App JWT claims, successful App checks, and token secrecy. Run with the repository's standalone test convention; no network or real credentials.
 
 ## Docs and changelog fragment
 Update `docs/OPERATOR.md`; add this spec and `changes/85.added.md`.
