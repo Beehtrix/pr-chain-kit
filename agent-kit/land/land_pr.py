@@ -4,13 +4,13 @@
 Usage: land_pr.py <number> <full head sha> <approver account> <reviewed sha> <reviewer and verdict source> [--approve-only] [--batch]
 --approve-only (batch landing): the same checks without the BEHIND/DIRTY stop, then the status and an approval tied to
 the exact head (STOP "head moved" when it moved meanwhile); marks a draft ready, then exits 0; never merges.
---batch (the batch PR itself): a required check that ended SKIPPED or NEUTRAL passes.
+--batch (the batch PR itself): retained for invocation compatibility; skipped and neutral required checks pass in every mode.
 In every mode there is no second approval when the approver already approved this head.
 WRITES to GitHub: a review/independent commit status (as the approver, or as KIT_MERGER when the approver cannot write
 statuses), an approval (as the approver), ready-for-review and the merge (as KIT_MERGER); appends to $KIT_WORK/landings.jsonl.
 Refuses unless the reviewed sha IS the head. Appends PR, head, base, reviewer, the CI run links of the required
 checks on that exact head, and the merge commit to landings.jsonl (private audit evidence).
-Reads: KIT_REPO, KIT_MERGER, KIT_CHECKS, KIT_WORK; env LAND_PAUSE (seconds to pause after ready, default 0).
+Reads: KIT_REPO, KIT_MERGER, KIT_WORK; env LAND_PAUSE (seconds to pause after ready, default 0).
 """
 import calendar
 import json
@@ -19,17 +19,17 @@ import pathlib
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import kit  # noqa: E402
 
 REPO = kit.REPO
-REQUIRED = set(kit.CHECKS)
-FIELDS = "state,isDraft,author,headRefOid,baseRefOid,mergeStateStatus,reviewDecision,statusCheckRollup,mergedBy,mergeCommit"
+FIELDS = "state,isDraft,author,headRefOid,baseRefOid,baseRefName,mergeStateStatus,reviewDecision,statusCheckRollup,mergedBy,mergeCommit"
 LOG = kit.work("landings.jsonl")
 APPROVE_ONLY = "--approve-only" in sys.argv[6:]
-# --batch: the PR is a merge-flow batch; a required check that ended SKIPPED or NEUTRAL passes, as on GitHub
-PASSING = ("SUCCESS", "SKIPPED", "NEUTRAL") if "--batch" in sys.argv[6:] else ("SUCCESS",)
+# GitHub treats skipped and neutral checks as non-failures for required status checks.
+PASSING = ("SUCCESS", "SKIPPED", "NEUTRAL")
 number, head, approver, reviewed, reviewer = sys.argv[1:6]
 if reviewed != head:
     sys.exit(f"STOP: reviewed {reviewed[:8]} is not the head {head[:8]}; the review must pin the exact head")
@@ -50,6 +50,26 @@ def results(s):
     return kit.check_results(s["statusCheckRollup"])
 
 
+def required_checks(s):
+    """Required status contexts from the active branch rules that govern this PR's base."""
+    branch = quote(s["baseRefName"], safe="")
+    raw = gh(approver, "api", f"repos/{REPO}/rules/branches/{branch}")
+    rules = json.loads(raw)
+    if not isinstance(rules, list):
+        sys.exit(f"STOP: required checks for base {s['baseRefName']} returned an invalid rules response")
+    return {
+        check.get("context") or check.get("name")
+        for rule in rules if rule.get("type") == "required_status_checks"
+        for check in (rule.get("parameters") or {}).get("required_status_checks", [])
+        if isinstance(check, dict) and (check.get("context") or check.get("name"))
+    }
+
+
+def not_passing(s, required):
+    found = results(s)
+    return {name: found.get(name) for name in required if found.get(name) not in PASSING}
+
+
 def latest_dod():
     """The newest dod/ready-for-review run on the head: (completed epoch or None, conclusion, summary)."""
     runs = json.loads(gh(approver, "api", f"repos/{REPO}/commits/{head}/check-runs?check_name=dod/ready-for-review"))
@@ -67,8 +87,8 @@ if s["state"] != "OPEN" or s["headRefOid"] != head:
     sys.exit(f"STOP: #{number} is {s['state']} at {s['headRefOid']}, expected OPEN at {head}")
 if s["author"]["login"] == approver:
     sys.exit(f"STOP: {approver} wrote #{number} and cannot approve it")
-found = results(s)
-missing = {name: found.get(name) for name in REQUIRED if found.get(name) not in PASSING}
+required = required_checks(s)
+missing = not_passing(s, required)
 if missing:
     sys.exit(f"STOP: required checks not green on {head[:8]}: {missing}")
 ci_runs = {c.get("name") or c.get("context"): c.get("detailsUrl") or c.get("targetUrl")
@@ -123,26 +143,32 @@ while True:
         break
     if s["mergeStateStatus"] == "CLEAN":
         break
-    red = {k for k, v in results(s).items() if v in ("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED")}
+    required = required_checks(s)
+    pending = not_passing(s, required)
+    red = {k: v for k, v in pending.items() if v in ("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED")}
+    if red:
+        if s["mergeStateStatus"] == "UNSTABLE" and set(red) == {"dod/ready-for-review"}:
+            # The gate re-runs when the PR turns ready; a red result from before then is stale.
+            done, conclusion, summary = latest_dod()
+            if done is not None and done >= ready_at - 5 and conclusion == "failure":
+                sys.exit(f"STOP: dod/ready-for-review failed after ready: {summary}")
+            if time.time() > end:
+                sys.exit(f"STOP: dod/ready-for-review still red and not re-run since ready: {summary}")
+            time.sleep(15)
+            continue
+        sys.exit(f"STOP: required checks not green on {head[:8]}: {red}")
+    if not pending and s["mergeStateStatus"] == "UNSTABLE":
+        # GitHub can report UNSTABLE for optional checks; only active required checks gate this land.
+        break
     if s["mergeStateStatus"] == "UNSTABLE" and not red:
-        # Nothing is failing: UNSTABLE here is pending non-required checks (relay/dispatch-main-ci can
-        # lag minutes after approval) or the by-design SKIPPED Auto-merge 'merge' job on PR heads.
+        # Required checks can be pending without a red conclusion; wait for them to settle.
         if time.time() > end:
-            pending = sorted(k for k, v in results(s).items() if v not in ("SUCCESS", "SKIPPED", "NEUTRAL"))
-            sys.exit(f"STOP: UNSTABLE with nothing failing; still pending: {pending}")
-        time.sleep(15)
-        continue
-    if s["mergeStateStatus"] == "UNSTABLE" and red == {"dod/ready-for-review"}:
-        # The gate re-runs when the PR turns ready; a red result from before then is stale.
-        done, conclusion, summary = latest_dod()
-        if done is not None and done >= ready_at - 5 and conclusion == "failure":
-            sys.exit(f"STOP: dod/ready-for-review failed after ready: {summary}")
-        if time.time() > end:
-            sys.exit(f"STOP: dod/ready-for-review still red and not re-run since ready: {summary}")
+            waiting = sorted(pending)
+            sys.exit(f"STOP: UNSTABLE with required checks still pending: {waiting}")
         time.sleep(15)
         continue
     if s["mergeStateStatus"] in ("BEHIND", "DIRTY") or time.time() > end:
-        waiting = {k: v for k, v in results(s).items() if v != "SUCCESS"}
+        waiting = pending
         sys.exit(f"STOP: {s['mergeStateStatus']} {s['reviewDecision']}; not green: {waiting}")
     time.sleep(15)
 
