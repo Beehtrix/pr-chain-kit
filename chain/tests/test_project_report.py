@@ -1,0 +1,47 @@
+"""Project report exports preserve missing measurements and summarize outcomes."""
+import io
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import report
+
+
+def fixture_work(tmp_path: Path) -> Path:
+    rows = [
+        {"issue": 7, "stage": "build", "pr": 70, "secs": 60},
+        {"pr": 70, "stage": "agent", "role": "review", "model": "codex:test", "secs": 120, "cost": None, "tokens": None},
+        {"pr": 70, "stage": "verdict", "kind": "review", "verdict": "FAIL"},
+        {"pr": 70, "stage": "agent", "role": "fix", "model": "codex:test", "secs": 180, "cost": 0.25, "tokens": 10},
+        {"pr": 70, "stage": "end", "status": "MERGED"},
+        {"pr": 71, "stage": "agent", "role": "review", "model": "unknown", "secs": 20, "cost": None},
+        {"pr": 71, "stage": "end", "status": "RESTING"},
+    ]
+    (tmp_path / "ledger.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+    return tmp_path
+
+
+def test_csv_export_labels_unknown_cost_and_effort(tmp_path):
+    work = fixture_work(tmp_path)
+    output = io.StringIO()
+
+    assert report.run(work, use_git=False, export="csv", out=output) == 0
+
+    result = output.getvalue()
+    assert "issue,pr,size,model,role,effort_actual_seconds,effort_estimate_seconds,cost_actual_usd,cost_estimate_usd,cost_status,outcome,rework" in result
+    assert "7,70,unknown,codex:test,review,120,unknown,unknown,unknown,unknown,MERGED,true" in result
+    assert "unknown,71,unknown,unknown,review,20,unknown,unknown,unknown,unknown,RESTING,false" in result
+
+
+def test_markdown_export_summarizes_success_and_rework(tmp_path):
+    work = fixture_work(tmp_path)
+    output = io.StringIO()
+
+    assert report.run(work, use_git=False, export="markdown", out=output) == 0
+
+    result = output.getvalue()
+    assert "Success rate: 1 of 2 (50%)" in result
+    assert "Rework rate: 1 of 2 (50%)" in result
+    assert "Unknown actual costs: 2 agent runs" in result
+    assert "Issue #7" in result
