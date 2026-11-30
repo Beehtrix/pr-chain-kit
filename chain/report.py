@@ -418,10 +418,12 @@ def render_project_markdown(rows):
         by_issue[row["issue"]].append(row)
     lines.extend(["## By issue", ""])
     for issue, items in sorted(by_issue.items(), key=lambda pair: str(pair[0])):
-        cost = sum(row["cost_actual_usd"] for row in items if isinstance(row["cost_actual_usd"], (int, float)))
+        known_costs = [row["cost_actual_usd"] for row in items if isinstance(row["cost_actual_usd"], (int, float))]
+        cost = sum(known_costs)
+        actual_spend = f"${cost:.4f}" if known_costs else "unknown"
         unknown = sum(row["cost_status"] == "unknown" for row in items)
         effort = sum(row["effort_actual_seconds"] for row in items if isinstance(row["effort_actual_seconds"], (int, float)))
-        lines.append(f"- Issue #{issue}: {len(items)} agent runs; actual effort {effort}s; actual spend ${cost:.4f}; {unknown} unknown costs; estimates and size unknown")
+        lines.append(f"- Issue #{issue}: {len(items)} agent runs; actual effort {effort}s; actual spend {actual_spend}; {unknown} unknown costs; estimates and size unknown")
     by_model = defaultdict(list)
     for row in rows:
         by_model[row["model"]].append(row)
@@ -429,10 +431,12 @@ def render_project_markdown(rows):
     for model, items in sorted(by_model.items()):
         for role in sorted({row["role"] for row in items}):
             group = [row for row in items if row["role"] == role]
-            cost = sum(row["cost_actual_usd"] for row in group if isinstance(row["cost_actual_usd"], (int, float)))
+            known_costs = [row["cost_actual_usd"] for row in group if isinstance(row["cost_actual_usd"], (int, float))]
+            cost = sum(known_costs)
+            actual_spend = f"${cost:.4f}" if known_costs else "unknown"
             effort = sum(row["effort_actual_seconds"] for row in group if isinstance(row["effort_actual_seconds"], (int, float)))
             unknown = sum(row["cost_status"] == "unknown" for row in group)
-            lines.append(f"- {model} / {role}: {len(group)} runs; actual effort {effort}s; actual spend ${cost:.4f}; {unknown} unknown costs")
+            lines.append(f"- {model} / {role}: {len(group)} runs; actual effort {effort}s; actual spend {actual_spend}; {unknown} unknown costs")
     return "\n".join(lines) + "\n"
 
 
