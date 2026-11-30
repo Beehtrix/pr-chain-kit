@@ -1,0 +1,61 @@
+"""Named sandbox profiles constrain stage-agent access and are recorded per run."""
+import importlib.machinery
+import importlib.util
+import pathlib
+import sys
+import tempfile
+
+root = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(root / "chain"))
+import config
+
+tmp = pathlib.Path(tempfile.mkdtemp(prefix="sandbox-profiles--"))
+data = {
+    "agent": {
+        "profiles": {
+            "locked": {
+                "writable": ["/tmp/profile-output"],
+                "network": False,
+                "env_allowlist": ["PATH", "LANG"],
+                "home": "per-stage",
+                "permission_mode": "read-only",
+            }
+        },
+        "stage_profiles": {"review": "locked"},
+    }
+}
+config.configure(data, tmp / "data")
+profile = config.profile_for_stage("review")
+assert profile["name"] == "locked"
+env = config.stage_env(environ={"PATH": "/bin", "LANG": "C", "SECRET": "private"}, profile=profile)
+assert env == {"PATH": "/bin", "LANG": "C"}, env
+home = config.make_stage_home(profile=profile)
+assert home is not None and home.is_dir()
+assert config.stage_env(home=home, profile=profile, environ={})["HOME"] == str(home)
+config.remove_stage_home(home)
+
+loader = importlib.machinery.SourceFileLoader("prchain_profiles", str(root / "bin/pr-chain"))
+pc = importlib.util.module_from_spec(importlib.util.spec_from_loader("prchain_profiles", loader))
+loader.exec_module(pc)
+wt = tmp / "worktree"
+wt.mkdir()
+outdir = tmp / "output"
+outdir.mkdir()
+pc.CHECKOUT = tmp / "checkout"
+pc.WT_ROOT = tmp / "worktrees"
+pc.wt_for = lambda _: wt
+pc._tracked_symlink_targets = lambda _: set()
+pc.shutil.which = lambda name: "/usr/bin/bwrap" if name == "bwrap" else None
+cmd = pc.readonly_agent_command("review", ["agent"], outdir, profile=profile)
+assert "--unshare-net" in cmd, cmd
+assert ["--bind", "/tmp/profile-output", "/tmp/profile-output"] == cmd[cmd.index("--bind"):cmd.index("--bind") + 3], cmd
+
+bad = dict(profile, backend="unavailable-container")
+try:
+    pc.readonly_agent_command("review", ["agent"], outdir, profile=bad)
+except RuntimeError as exc:
+    assert "cannot apply" in str(exc).lower(), exc
+else:
+    raise AssertionError("an unavailable profile backend must stop the stage")
+
+print("all named sandbox profile checks passed")
