@@ -50,7 +50,9 @@ with tempfile.TemporaryDirectory(prefix="compare-runs-") as temp:
     assert len(branches) == 2, branches
     worktrees = git(repo, "worktree", "list", "--porcelain")
     assert worktrees.count("worktree ") == 3, worktrees
-    assert all("refs/heads/compare/issue-74-" in line for line in worktrees.splitlines() if line.startswith("branch "))
+    comparison_branches = [line for line in worktrees.splitlines()
+                           if line.startswith("branch refs/heads/compare/issue-74-")]
+    assert len(comparison_branches) == 2, comparison_branches
     reports = list((work / "comparisons").glob("issue-74-*/*/out.jsonl"))
     assert len(reports) == 2
     assert all('"total_cost_usd":0.25' in report.read_text() for report in reports)
