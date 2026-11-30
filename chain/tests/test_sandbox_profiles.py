@@ -55,7 +55,8 @@ pc.shutil.which = lambda name: "/usr/bin/bwrap" if name == "bwrap" else None
 cmd = pc.readonly_agent_command("review", ["agent"], outdir, profile=profile)
 assert "--unshare-net" in cmd, cmd
 assert ["--ro-bind", "/", "/"] == cmd[cmd.index("--ro-bind"):cmd.index("--ro-bind") + 3], cmd
-assert ["--bind", str(writable_dir), str(writable_dir)] == cmd[cmd.index("--bind"):cmd.index("--bind") + 3], cmd
+resolved_writable_dir = str(writable_dir.resolve())
+assert ["--bind", resolved_writable_dir, resolved_writable_dir] == cmd[cmd.index("--bind"):cmd.index("--bind") + 3], cmd
 if bwrap_probe_available:
     allowed = writable_dir / "allowed.txt"
     denied = tmp / "denied.txt"
