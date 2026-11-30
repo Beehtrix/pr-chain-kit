@@ -2,6 +2,7 @@
 import importlib.util
 import pathlib
 import subprocess
+import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[2]
@@ -19,7 +20,7 @@ def git(*args, check=True):
 
 
 git("init", "-q", "-b", "main")
-gate.install_hook(tmp, "/usr/bin/python3", root / "chain/ruff_gate.py")
+gate.install_hook(tmp, sys.executable, root / "chain/ruff_gate.py")
 (tmp / "sample.py").write_text("import os\nprint('ok')\n")
 git("add", "sample.py")
 rejected = git("commit", "-m", "bad import", check=False)

@@ -4,6 +4,7 @@ import importlib.util
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[2]
@@ -26,7 +27,7 @@ git("init", "-q", "-b", "main")
 git("add", "README.md")
 git("commit", "-m", "base")
 git("worktree", "add", "-b", "pr", str(tmp / "pr"), "HEAD")
-gate.install_hook(tmp / "pr", "/usr/bin/python3", root / "chain/ruff_gate.py")
+gate.install_hook(tmp / "pr", sys.executable, root / "chain/ruff_gate.py")
 (tmp / "main_debt.py").write_text("import os\nprint('main')\n")
 git("add", "main_debt.py")
 git("commit", "-m", "main lint debt")
