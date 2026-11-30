@@ -10,7 +10,7 @@ KIT = HERE / "kit" if (HERE / "kit" / "bin").is_dir() else HERE.parent  # instal
 SCRIPTS = {"board": "pr-chain-board", "loop": "pr-chain-loop", "janitor": "worktree-janitor"}
 USAGE = """usage: pr-chain <command> [args]
 
-  init [--force]       write ~/.config/pr-chain/pr-chain.toml and check gh, git and an agent CLI
+  init [--force] [--dry-run]  configure pr-chain and check setup requirements
   pick                 read-only: which PR would run next
   run <pr> [--land] [--dry-run]   walk one PR through the chain
   board [port]         the read-only board (default http://127.0.0.1:8790)
@@ -31,8 +31,12 @@ def init(args):
     sys.path.insert(0, str(KIT / "chain"))
     from config import user_config_path  # noqa: E402
     USER_CFG = user_config_path()
-    if USER_CFG.exists() and "--force" not in args:
+    dry_run = "--dry-run" in args
+    force = "--force" in args
+    if USER_CFG.exists() and not force and not dry_run:
         sys.exit(f"{USER_CFG} already exists; edit it, or rerun with --force to replace it")
+    if USER_CFG.exists() and not force and dry_run:
+        print(f"dry run: {USER_CFG} already exists; a real run needs --force to replace it")
     print("pr-chain needs two GitHub accounts: one opens PRs, the other approves and merges them.")
     slug = ask("GitHub repo (owner/name)")
     checkout = ask("Local checkout of that repo", f"~/dev/{slug.split('/')[-1]}" if "/" in slug else "")
@@ -48,24 +52,41 @@ def init(args):
                  ('merger = "your-bot"', f'merger = "{merger}"'),
                  ('approver_of = { "your-bot" = "you" }', f'approver_of = {{ "{merger}" = "{author}", "{author}" = "{merger}" }}'),
                  ('checks = ["ci/tests"]', f"checks = {q(checks.split(','))}"),
-                 ('models_file = ""  ', f'models_file = "{USER_CFG.parent / "models.json"}"  ')):
+                 ('models_file = ""  ', f'models_file = "{USER_CFG.parent / "models.json"}"  '),
+                 ('# daily_token_cap = 500000', 'daily_token_cap = 500000')):
         assert a in text, a
         text = text.replace(a, b, 1)
-    USER_CFG.parent.mkdir(parents=True, exist_ok=True)
-    for f in ("models.json", "commands.json", "profiles.json"):  # editable copies the board writes; they survive upgrades
-        if not (USER_CFG.parent / f).exists():
-            shutil.copy(KIT / "chain" / f, USER_CFG.parent / f)
-    USER_CFG.write_text(text)
-    print(f"wrote {USER_CFG} (and models.json, commands.json, profiles.json beside it)")
-    problems = [t for t in ("git", "gh") if not shutil.which(t)]
+    if dry_run:
+        print("dry run: would write pr-chain.toml, models.json, commands.json, and profiles.json")
+        print("dry run: would check Python 3.11+, git, GitHub CLI login, an agent CLI, and the local checkout")
+    else:
+        USER_CFG.parent.mkdir(parents=True, exist_ok=True)
+        for f in ("models.json", "commands.json", "profiles.json"):  # editable copies the board writes; they survive upgrades
+            if not (USER_CFG.parent / f).exists():
+                shutil.copy(KIT / "chain" / f, USER_CFG.parent / f)
+        USER_CFG.write_text(text)
+        print(f"wrote {USER_CFG} (and models.json, commands.json, profiles.json beside it)")
+
+    missing = []
+    # Keep this check for source installs that bypass the package's Python-version guard.
+    if sys.version_info < (3, 11):  # noqa: UP036
+        missing.append("Python 3.11+ (install Python 3.11 or newer)")
+    if not shutil.which("git"):
+        missing.append("git (install Git)")
+    gh = shutil.which("gh")
+    if not gh:
+        missing.append("GitHub CLI (install gh)")
+    elif subprocess.run([gh, "auth", "status"], check=False, capture_output=True).returncode:
+        missing.append("GitHub login (run gh auth login)")
     if not (shutil.which("claude") or shutil.which("codex")):
-        problems.append("claude or codex CLI")
-    if shutil.which("gh") and subprocess.run(["gh", "auth", "status"], capture_output=True).returncode:
-        problems.append("gh is not logged in (gh auth login)")
+        missing.append("claude or codex CLI (install an agent CLI)")
     if not Path(checkout).expanduser().is_dir():
-        problems.append(f"no checkout at {checkout} (git clone it there)")
-    print("missing: " + "; ".join(problems) if problems else "gh, git and an agent CLI found")
-    print("next: pr-chain pick")
+        missing.append(f"local checkout (git clone {slug} to {checkout})")
+    print("missing: " + "; ".join(missing) if missing else "Python, GitHub CLI login, git, agent CLI, and checkout found")
+    if dry_run:
+        print("dry run complete; no files were written")
+    else:
+        print("next: pr-chain pick")
 
 
 def main():
