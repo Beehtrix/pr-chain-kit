@@ -156,8 +156,9 @@ pr-chain compare 74 --brief issue.md --command claude-sonnet-low --command claud
 pr-chain path                 # where the kit's own files live
 ```
 
-`compare` runs one issue brief with at least two named model/effort commands. Each invocation gets the USD spend cap
-separately, and each run starts from the current clean checkout on its own local branch. The command prints available
+`compare` runs one issue brief with at least two named model/effort commands. Each supported Claude invocation gets the
+USD spend cap separately; Codex commands are rejected because Codex cannot enforce a per-run spend cap. Each run starts
+from the current clean checkout on its own local branch. The command prints available
 cost and token usage, elapsed time and process outcome, then keeps the worktrees, logs and `results.json` for inspection.
 Test and review results say `not run` in this build slice. The command does not publish or merge branches; remove
 retained worktrees with `git worktree remove` and branches with `git branch -d` when finished.

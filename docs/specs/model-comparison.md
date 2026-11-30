@@ -14,20 +14,21 @@ The first slice runs one issue brief through two or more configured commands on 
 `pr-chain compare <issue> --brief <file> --command <name> --command <name> [--spend-limit USD]` prints the command, model, effort, reported cost and tokens, elapsed time, rounds, tests, review, and process result. Test and review cells say `not run` in this slice. It also prints the retained local branches and worktrees.
 
 ## Contract
-Commands come from the configured `commands.json` beside the configured models file. Names end in `-low`, `-medium`, `-high`, or `-max` and must contain a `<brief.md>` slot. Claude and Codex command lines receive their provider's `--max-budget-usd` option. The default cap is $5 per run. Runs start from the clean local checkout's `HEAD`; branches use `compare/issue-<issue>-...`. Logs and `results.json` live under the configured work directory's `comparisons/` folder. No GitHub operation is part of this command.
+Commands come from the configured `commands.json` beside the configured models file. Names end in `-low`, `-medium`, `-high`, or `-max` and must contain a `<brief.md>` slot. Claude command lines receive `--max-budget-usd`; Codex commands are rejected because its CLI has no supported per-run spend-cap option. The default cap is $5 per run. Runs start from the clean local checkout's `HEAD`; branches use `compare/issue-<issue>-...`. Logs and `results.json` live under the configured work directory's `comparisons/` folder. No GitHub operation is part of this command.
 
 ## Scenarios
 - If fewer than two distinct commands are supplied, the command exits with an input error and starts no worktrees.
 - If the source checkout is dirty, the command refuses to start, so comparison runs share a known base.
 - If two commands are supplied, each gets a separate worktree and branch from the same base commit.
 - If a provider reports cost above the per-run cap, that row is marked `over limit`; provider budget flags stop supported runs at the cap.
+- If a command invokes Codex, it is rejected before any worktree is created because Codex cannot enforce the required per-run spend cap.
 - If a command exits unsuccessfully, its row records the exit code and its output remains available for inspection.
 - If model usage is missing from the command output, cost and token values display as `unknown` rather than zero.
 
 ## Failure modes
 - Missing brief: exits before creating a worktree.
 - Unknown command name: reports the missing name before creating a worktree.
-- Missing budget-capable provider invocation: rejects the command rather than running without a spend limit.
+- Missing budget-capable provider invocation, including Codex: rejects the command rather than running without a spend limit.
 - Invalid effort suffix: exits before creating a worktree.
 - Git worktree creation failure: stops with Git's error; any prior run's worktree is retained.
 - Provider process failure: records its nonzero exit and continues with remaining runs.
@@ -36,7 +37,7 @@ Commands come from the configured `commands.json` beside the configured models f
 ## Decisions
 - The comparison base is the local `HEAD`, which makes the command independent of GitHub and does not fetch or publish.
 - Branches and worktrees stay available after a run so maintainers can inspect the source changes.
-- The provider CLI enforces each run's spend limit; the saved record also flags a reported total that exceeds that limit.
+- The Claude CLI enforces each supported run's spend limit; the saved record also flags a reported total that exceeds that limit.
 - The first slice records process outcome; test and review stages remain future work.
 
 ## Test plan

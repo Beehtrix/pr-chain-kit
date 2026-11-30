@@ -19,28 +19,20 @@ def _git(repo: Path, *args: str, check: bool = True) -> str:
 
 
 def _spend_capped_command(template: str, limit: float) -> list[str]:
-    """Add the provider's per-invocation budget option to a configured command."""
+    """Add an enforceable per-invocation budget option to a configured command."""
     template = template.replace("<brief.md>", "{brief}")
+    if re.search(r"\bcodex\s+exec\b", template):
+        raise ValueError("Codex comparison commands cannot enforce a per-run spend limit")
     if re.search(r"\bclaude\b", template):
         if re.search(r"--max-budget-usd(?:=|\s+)[^\s\"']+", template):
             template = re.sub(r"--max-budget-usd(?:=|\s+)[^\s\"']+", f"--max-budget-usd {limit}", template, count=1)
         else:
             template = re.sub(r"\bclaude\b", f"claude --max-budget-usd {limit}", template, count=1)
-    elif re.search(r"\bcodex\s+exec\b", template):
-        additions = []
-        if re.search(r"--max-budget-usd(?:=|\s+)[^\s\"']+", template):
-            template = re.sub(r"--max-budget-usd(?:=|\s+)[^\s\"']+", f"--max-budget-usd {limit}", template, count=1)
-        else:
-            additions.extend(("--max-budget-usd", str(limit)))
-        if "--json" not in template:
-            additions.append("--json")
-        if additions:
-            template = re.sub(r"\bcodex\s+exec\b", "codex exec " + " ".join(additions), template, count=1)
     command = shlex.split(template)
     if "{brief}" not in " ".join(command):
         raise ValueError("comparison command must contain <brief.md>")
-    if not re.search(r"\b(?:claude|codex\s+exec)\b", template):
-        raise ValueError("comparison commands must invoke Claude or Codex so the spend limit can be enforced")
+    if not re.search(r"\bclaude\b", template):
+        raise ValueError("comparison commands must invoke Claude so the spend limit can be enforced")
     return command
 
 
