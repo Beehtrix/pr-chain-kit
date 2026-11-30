@@ -30,6 +30,7 @@ LOG = kit.work("landings.jsonl")
 APPROVE_ONLY = "--approve-only" in sys.argv[6:]
 # GitHub treats skipped and neutral checks as non-failures for required status checks.
 PASSING = ("SUCCESS", "SKIPPED", "NEUTRAL")
+RED_RESULTS = ("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED")
 number, head, approver, reviewed, reviewer = sys.argv[1:6]
 if reviewed != head:
     sys.exit(f"STOP: reviewed {reviewed[:8]} is not the head {head[:8]}; the review must pin the exact head")
@@ -70,6 +71,15 @@ def not_passing(s, required):
     return {name: found.get(name) for name in required if found.get(name) not in PASSING}
 
 
+def report_optional_red(s, required, reported):
+    found = results(s)
+    red = {name: result for name, result in found.items()
+           if name not in required and result in RED_RESULTS and name not in reported}
+    if red:
+        print(f"non-required checks red (not blocking): {red}")
+        reported.update(red)
+
+
 def latest_dod():
     """The newest dod/ready-for-review run on the head: (completed epoch or None, conclusion, summary)."""
     runs = json.loads(gh(approver, "api", f"repos/{REPO}/commits/{head}/check-runs?check_name=dod/ready-for-review"))
@@ -91,8 +101,10 @@ required = required_checks(s)
 missing = not_passing(s, required)
 if missing:
     sys.exit(f"STOP: required checks not green on {head[:8]}: {missing}")
+reported_optional = set()
+report_optional_red(s, required, reported_optional)
 ci_runs = {c.get("name") or c.get("context"): c.get("detailsUrl") or c.get("targetUrl")
-           for c in s["statusCheckRollup"] if (c.get("name") or c.get("context")) in REQUIRED}
+           for c in s["statusCheckRollup"] if (c.get("name") or c.get("context")) in required}
 print(f"#{number} required checks green on {head[:8]}:", "; ".join(f"{k} {v}" for k, v in sorted(ci_runs.items())))
 if s["mergeStateStatus"] in ("BEHIND", "DIRTY") and not APPROVE_ONLY:
     sys.exit(f"STOP: #{number} is {s['mergeStateStatus']}")
@@ -141,11 +153,10 @@ while True:
         sys.exit(f"STOP: head moved to {s['headRefOid']}")
     if s["state"] == "MERGED":  # the bot merged it during this wait: landed (GitHub reports UNKNOWN, not CLEAN)
         break
-    if s["mergeStateStatus"] == "CLEAN":
-        break
     required = required_checks(s)
+    report_optional_red(s, required, reported_optional)
     pending = not_passing(s, required)
-    red = {k: v for k, v in pending.items() if v in ("FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED")}
+    red = {k: v for k, v in pending.items() if v in RED_RESULTS}
     if red:
         if s["mergeStateStatus"] == "UNSTABLE" and set(red) == {"dod/ready-for-review"}:
             # The gate re-runs when the PR turns ready; a red result from before then is stale.
@@ -157,6 +168,10 @@ while True:
             time.sleep(15)
             continue
         sys.exit(f"STOP: required checks not green on {head[:8]}: {red}")
+    if s["mergeStateStatus"] == "CLEAN":
+        if pending:
+            sys.exit(f"STOP: required checks not green on {head[:8]}: {pending}")
+        break
     if not pending and s["mergeStateStatus"] == "UNSTABLE":
         # GitHub can report UNSTABLE for optional checks; only active required checks gate this land.
         break
