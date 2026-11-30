@@ -1,5 +1,6 @@
 """`pr-chain` entry point: init, board, loop, janitor, path; anything else goes to bin/pr-chain."""
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -81,7 +82,9 @@ def init(args):
     if not (shutil.which("claude") or shutil.which("codex")):
         missing.append("claude or codex CLI (install an agent CLI)")
     if not Path(checkout).expanduser().is_dir():
-        missing.append(f"local checkout (git clone {slug} to {checkout})")
+        clone_url = shlex.quote(f"https://github.com/{slug}.git")
+        clone_path = checkout if checkout.startswith("~/") else shlex.quote(str(Path(checkout).expanduser()))
+        missing.append(f"local checkout (git clone {clone_url} {clone_path})")
     print("missing: " + "; ".join(missing) if missing else "Python, GitHub CLI login, git, agent CLI, and checkout found")
     if dry_run:
         print("dry run complete; no files were written")
