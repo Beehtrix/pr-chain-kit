@@ -21,12 +21,15 @@ assert "claude --max-budget-usd 0.75" in " ".join(compare_runs._spend_capped_com
 wrapped_claude = compare_runs._spend_capped_command(
     'zsh -lic "claude -p \'Read <brief.md>\' --model sonnet --effort low"', 0.75)
 assert "claude --max-budget-usd 0.75" in wrapped_claude[2]
-codex = compare_runs._spend_capped_command("codex exec -m mock 'Read <brief.md>'", 0.75)
-assert codex[codex.index("exec") + 1:codex.index("exec") + 3] == ["--max-budget-usd", "0.75"]
-wrapped = compare_runs._spend_capped_command(
-    'zsh -lic "codex exec -m mock \'Read <brief.md>\' </dev/null"', 0.75)
-assert "codex exec --max-budget-usd 0.75" in wrapped[2]
-assert "--json" in wrapped[2]
+for codex_template in (
+    "codex exec -m mock 'Read <brief.md>'",
+    'zsh -lic "codex exec -m mock \'Read <brief.md>\' </dev/null"',
+):
+    try:
+        compare_runs._spend_capped_command(codex_template, 0.75)
+        raise AssertionError("Codex command accepted without an enforceable per-run spend cap")
+    except ValueError as exc:
+        assert "Codex" in str(exc) and "spend limit" in str(exc)
 assert compare_runs._result('{"type":"turn.completed","usage":{"input_tokens":8,"output_tokens":4}}') == {
     "cost": None, "tokens": 12}
 try:
