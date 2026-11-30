@@ -61,13 +61,6 @@ def init(args):
     if dry_run:
         print("dry run: would write pr-chain.toml, models.json, commands.json, and profiles.json")
         print("dry run: would check Python 3.11+, git, GitHub CLI login, an agent CLI, and the local checkout")
-    else:
-        USER_CFG.parent.mkdir(parents=True, exist_ok=True)
-        for f in ("models.json", "commands.json", "profiles.json"):  # editable copies the board writes; they survive upgrades
-            if not (USER_CFG.parent / f).exists():
-                shutil.copy(KIT / "chain" / f, USER_CFG.parent / f)
-        USER_CFG.write_text(text)
-        print(f"wrote {USER_CFG} (and models.json, commands.json, profiles.json beside it)")
 
     missing = []
     # Keep this check for source installs that bypass the package's Python-version guard.
@@ -89,7 +82,15 @@ def init(args):
     print("missing: " + "; ".join(missing) if missing else "Python, GitHub CLI login, git, agent CLI, and checkout found")
     if dry_run:
         print("dry run complete; no files were written")
+    elif missing:
+        print("resolve the missing requirements and rerun pr-chain init")
     else:
+        USER_CFG.parent.mkdir(parents=True, exist_ok=True)
+        for f in ("models.json", "commands.json", "profiles.json"):  # editable copies the board writes; they survive upgrades
+            if not (USER_CFG.parent / f).exists():
+                shutil.copy(KIT / "chain" / f, USER_CFG.parent / f)
+        USER_CFG.write_text(text)
+        print(f"wrote {USER_CFG} (and models.json, commands.json, profiles.json beside it)")
         print("next: pr-chain pick")
 
 
