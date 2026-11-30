@@ -25,6 +25,18 @@ loader.exec_module(pc)
 pc.WORK.mkdir(parents=True, exist_ok=True)
 
 
+def no_ruff_hook(*_args, **_kwargs):
+    """This test covers fragment validation; the Ruff hook has its own tests."""
+
+
+def no_ruff_findings(*_args, **_kwargs):
+    return []
+
+
+pc.install_hook = no_ruff_hook
+pc.ruff_added = no_ruff_findings
+
+
 def git(*args, cwd=None):
     return subprocess.run(("git", *map(str, args)), cwd=cwd, check=True, capture_output=True, text=True)
 
@@ -94,9 +106,8 @@ for number, fragment_dir, with_fragment, label in (
     (3203, "changes", True, "configured fragment with issue bullet is accepted"),
 ):
     result, status, why = run_build(number, fragment_dir, with_fragment)
-    ok = (status != "BUILD-FAILED" or "no changes/" not in why) if number == 3201 else (
-        status == "BUILD-FAILED" and "no changes/" in why if number == 3202 else
-        "no changes/" not in why
+    ok = status == "PR-OPENED" if number in (3201, 3203) else (
+        status == "BUILD-FAILED" and "no changes/" in why
     )
     results.append(ok)
     print(("ok   " if ok else "FAIL ") + label + f" (status={status}, why={why!r}, result={result!r})")
