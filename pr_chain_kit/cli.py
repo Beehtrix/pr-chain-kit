@@ -1,4 +1,5 @@
 """`pr-chain` entry point: init, board, loop, janitor, path; anything else goes to bin/pr-chain."""
+import json
 import os
 import shlex
 import shutil
@@ -48,13 +49,15 @@ def init(args):
     if not (slug.count("/") == 1 and checkout and author and merger):
         sys.exit("repo, checkout and both accounts are required")
     text = (KIT / "pr-chain.toml").read_text()
-    q = lambda xs: "[" + ", ".join(f'"{x.strip()}"' for x in xs if x.strip()) + "]"
-    for a, b in (('slug = "owner/name"', f'slug = "{slug}"'), ('checkout = "~/dev/name"', f'checkout = "{checkout}"'),
+    q = lambda xs: "[" + ", ".join(json.dumps(x.strip()) for x in xs if x.strip()) + "]"
+    for a, b in (('slug = "owner/name"', f"slug = {json.dumps(slug)}"),
+                 ('checkout = "~/dev/name"', f"checkout = {json.dumps(checkout)}"),
                  ('authors = ["you", "your-bot"]', f"authors = {q([author, merger])}"), ('trusted = ["you"]', f"trusted = {q([author])}"),
-                 ('merger = "your-bot"', f'merger = "{merger}"'),
-                 ('approver_of = { "your-bot" = "you" }', f'approver_of = {{ "{merger}" = "{author}", "{author}" = "{merger}" }}'),
+                 ('merger = "your-bot"', f"merger = {json.dumps(merger)}"),
+                 ('approver_of = { "your-bot" = "you" }',
+                  f"approver_of = {{ {json.dumps(merger)} = {json.dumps(author)}, {json.dumps(author)} = {json.dumps(merger)} }}"),
                  ('checks = ["ci/tests"]', f"checks = {q(checks.split(','))}"),
-                 ('models_file = ""  ', f'models_file = "{USER_CFG.parent / "models.json"}"  '),
+                 ('models_file = ""  ', f"models_file = {json.dumps(str(USER_CFG.parent / 'models.json'))}  "),
                  ('# daily_token_cap = 500000', 'daily_token_cap = 500000')):
         assert a in text, a
         text = text.replace(a, b, 1)
