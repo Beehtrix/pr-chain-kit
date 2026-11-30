@@ -6,7 +6,6 @@ import json
 import os
 import pathlib
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -34,19 +33,27 @@ outdir = TMP / "agent"
 pc.runner = lambda model: ("stub", "stub")
 pc.AGENT_TIMEOUT = 0.5
 pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
-    "import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c','import time; time.sleep(60)']); "
+    "import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c',"
+    "'import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(60)']); "
     f"open({str(pidfile)!r},'w').write(str(p.pid)); time.sleep(60)"
 )]
 result = pc.run_agent("fix", None, TMP / "brief.md", TMP, outdir, 70)
 assert result["rc"] == 124, result
 child_pid = int(pidfile.read_text())
-try:
-    os.kill(child_pid, 0)
-except ProcessLookupError:
-    pass
-else:
-    os.kill(child_pid, signal.SIGKILL)
-    raise AssertionError(f"timed-out agent descendant {child_pid} survived")
+def child_running(pid):
+    proc_stat = pathlib.Path(f"/proc/{pid}/stat")
+    if proc_stat.exists():
+        return proc_stat.read_text().split(") ", 1)[1][0] != "Z"
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+deadline = time.monotonic() + 2
+while child_running(child_pid) and time.monotonic() < deadline:
+    time.sleep(.02)
+assert not child_running(child_pid), f"timed-out agent descendant {child_pid} survived"
 
 # Exceptions from the agent call still take the settings tripwire path.
 pc.TRIPWIRE_CFG = TMP / "settings.json"
@@ -74,6 +81,14 @@ pc.LIM["daily_token_cap"] = 100
 pc.LEDGER.write_text(json.dumps({"ts": pc.now(), "stage": "agent", "tokens": 80}) + "\n")
 assert pc.daily_token_usage() == 80
 assert pc.check_daily_token_cap() is True
+pc.LEDGER.write_text(json.dumps({"ts": pc.now(), "stage": "agent", "tokens": 100}) + "\n")
+try:
+    pc.check_daily_token_cap()
+except SystemExit as exc:
+    assert "reached" in str(exc), exc
+else:
+    raise AssertionError("daily token cap did not refuse a run at the cap")
+assert pc.result_tokens({"total_token_usage": {"input_tokens": 12, "output_tokens": 4}}) == 16
 pc.LEDGER.write_text("not json\n")
 try:
     pc.check_daily_token_cap()
