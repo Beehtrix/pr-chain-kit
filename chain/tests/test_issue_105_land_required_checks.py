@@ -38,7 +38,7 @@ d, a = os.environ["FAKE_GH"], sys.argv[1:]
 open(d + "/calls.jsonl", "a").write(json.dumps(a) + "\n")
 if a[:3] == ["auth", "token", "--user"]:
     print("token")
-elif a[:2] == ["api", "repos"]:
+elif a[0] == "api" and a[1].startswith("repos/"):
     print(json.dumps([{"type": "required_status_checks", "parameters": {
         "required_status_checks": [{"context": "ci/tests", "app_id": None}]}}]))
 elif a[:2] == ["pr", "view"]:
