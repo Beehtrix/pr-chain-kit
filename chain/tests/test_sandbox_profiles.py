@@ -2,6 +2,8 @@
 import importlib.machinery
 import importlib.util
 import pathlib
+import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -52,6 +54,16 @@ cmd = pc.readonly_agent_command("review", ["agent"], outdir, profile=profile)
 assert "--unshare-net" in cmd, cmd
 assert ["--ro-bind", "/", "/"] == cmd[cmd.index("--ro-bind"):cmd.index("--ro-bind") + 3], cmd
 assert ["--bind", str(writable_dir), str(writable_dir)] == cmd[cmd.index("--bind"):cmd.index("--bind") + 3], cmd
+if shutil.which("bwrap"):
+    allowed = writable_dir / "allowed.txt"
+    denied = tmp / "denied.txt"
+    probe = "import pathlib,sys; pathlib.Path(sys.argv[1]).write_text('ok'); " \
+            "exec(\"try: pathlib.Path(sys.argv[2]).write_text('bad')\\nexcept OSError: pass\")"
+    result = subprocess.run([*cmd[:-1], sys.executable, "-c", probe, str(allowed), str(denied)],
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert allowed.read_text() == "ok"
+    assert not denied.exists(), "read-only profile must block writes outside its writable directories"
 
 bad = dict(profile, backend="unavailable-container")
 try:
