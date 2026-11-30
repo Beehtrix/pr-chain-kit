@@ -28,6 +28,8 @@ git("add", "README.md")
 git("commit", "-m", "base")
 git("worktree", "add", "-b", "pr", str(tmp / "pr"), "HEAD")
 gate.install_hook(tmp / "pr", sys.executable, root / "chain/ruff_gate.py")
+status = git("status", "--porcelain", "--untracked-files=all", cwd=tmp / "pr").stdout
+assert not status.strip(), status
 (tmp / "main_debt.py").write_text("import os\nprint('main')\n")
 git("add", "main_debt.py")
 git("commit", "-m", "main lint debt")
