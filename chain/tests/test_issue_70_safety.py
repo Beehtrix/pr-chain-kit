@@ -47,7 +47,7 @@ def child_running(pid):
     if proc_stat.exists():
         try:
             return proc_stat.read_text().split(") ", 1)[1][0] != "Z"
-        except FileNotFoundError:
+        except (FileNotFoundError, ProcessLookupError):
             return False
     try:
         os.kill(pid, 0)
