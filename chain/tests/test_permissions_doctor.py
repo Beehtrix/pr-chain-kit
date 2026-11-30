@@ -1,11 +1,15 @@
 """The Git permissions doctor reports missing/excess grants and never emits credential material."""
 import pathlib
 import sys
+import importlib.util
 from types import SimpleNamespace
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "chain"))
-import permissions  # noqa: E402
+spec = importlib.util.spec_from_file_location("permissions", ROOT / "chain" / "permissions.py")
+permissions = importlib.util.module_from_spec(spec)
+sys.modules["permissions"] = permissions
+spec.loader.exec_module(permissions)
 
 
 app = permissions.check_app_permissions({"contents": "read", "pull_requests": "write", "issues": "write",
