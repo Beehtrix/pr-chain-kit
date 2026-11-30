@@ -12,6 +12,14 @@ def run_init(args=(), answers=(), path=""):
     with tempfile.TemporaryDirectory(prefix="issue78-init-") as tmp:
         home = pathlib.Path(tmp) / "home"
         home.mkdir()
+        if path == "stubs":
+            tools = pathlib.Path(tmp) / "tools"
+            tools.mkdir()
+            for name in ("git", "gh", "codex"):
+                tool = tools / name
+                tool.write_text("#!/bin/sh\nexit 0\n")
+                tool.chmod(0o755)
+            path = str(tools)
         env = os.environ.copy()
         env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), PATH=path,
                    PYTHONPATH=str(ROOT))
@@ -34,7 +42,7 @@ assert "dry run" in result.stdout.lower(), result.stdout
 assert not cfg_dir.exists(), "dry run wrote configuration files"
 
 # The normal path writes the interview answers and bounded defaults, with sandboxing enabled.
-result, cfg_dir = run_init((), answers, path=os.environ.get("PATH", ""))
+result, cfg_dir = run_init((), answers, path="stubs")
 assert result.returncode == 0, result.stderr
 config = (cfg_dir / "pr-chain.toml").read_text()
 assert "daily_token_cap = 500000" in config, config
