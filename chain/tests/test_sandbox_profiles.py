@@ -73,6 +73,16 @@ except RuntimeError as exc:
 else:
     raise AssertionError("an unavailable profile backend must stop the stage")
 
+inside_source = wt / "agent-output"
+inside_source.mkdir()
+try:
+    pc.readonly_agent_command("review", ["agent"], outdir,
+                              profile=dict(profile, writable=(str(inside_source),)))
+except RuntimeError as exc:
+    assert "overlaps read-only source" in str(exc), exc
+else:
+    raise AssertionError("a writable overlay must not bypass read-only reviewer sources")
+
 records = []
 pc.ledger = lambda **row: records.append(row)
 pc.log = lambda _: None
