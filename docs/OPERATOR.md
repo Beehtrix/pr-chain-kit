@@ -151,11 +151,13 @@ pr-chain land 970 --land      # skip review/fix: gate + land at the current head
 pr-chain resume               # PRs waiting on a person
 pr-chain status               # one line per PR the chain has touched
 pr-chain models               # effective model per stage and its source
+pr-chain report [--json]       # read-only effectiveness report from the ledger
 pr-chain clean 970            # remove leftover worktrees (never --force)
 pr-chain path                 # where the kit's own files live
 ```
 
 - `run <pr>` without `--land` stops at `READY`. `--dry-run` launches nothing.
+- The report excludes negative integer ledger IDs from PR totals; those rows are counted as non-PR keys.
 - `auto` takes the first free PR; with none it builds the first free issue into a DRAFT PR; with none it
   scouts. A `NO-BUILD` file in the work folder switches issue building off.
 - Model for a stage: CLI flag > env `PR_CHAIN_<ROLE>_MODEL` > the models file (`[paths] models_file`, env `PR_CHAIN_MODELS_FILE`; `pr-chain init` copies the kit's to `~/.config/pr-chain/`) > built-in default. The shipped `chain/models.json` uses Claude CLI commands (Sonnet for work stages, Opus for the gate); the kollab setup (Codex) is `examples/kollab/models.json`.
