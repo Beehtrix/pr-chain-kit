@@ -3831,7 +3831,7 @@ def main():
             raise SystemExit(compare_runs.run(repo=CHECKOUT, worktree_root=WT_ROOT, work=WORK, issue=a.issue,
                                               brief=a.brief.expanduser().resolve(), commands=a.command,
                                               spend_limit=a.spend_limit, command_file=COMMANDS_FILE))
-        except (ValueError, RuntimeError) as e:
+        except (TypeError, ValueError, RuntimeError) as e:
             raise SystemExit(f"pr-chain compare: {e}") from e
     elif a.cmd == "doctor":
         for r in doctor():

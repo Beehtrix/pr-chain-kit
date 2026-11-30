@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shlex
@@ -21,11 +22,15 @@ def _spend_capped_command(template: str, limit: float) -> list[str]:
     """Add the provider's per-invocation budget option to a configured command."""
     template = template.replace("<brief.md>", "{brief}")
     if re.search(r"\bclaude\b", template):
-        if "--max-budget-usd" not in template:
+        if re.search(r"--max-budget-usd(?:=|\s+)[^\s\"']+", template):
+            template = re.sub(r"--max-budget-usd(?:=|\s+)[^\s\"']+", f"--max-budget-usd {limit}", template, count=1)
+        else:
             template = re.sub(r"\bclaude\b", f"claude --max-budget-usd {limit}", template, count=1)
     elif re.search(r"\bcodex\s+exec\b", template):
         additions = []
-        if "--max-budget-usd" not in template:
+        if re.search(r"--max-budget-usd(?:=|\s+)[^\s\"']+", template):
+            template = re.sub(r"--max-budget-usd(?:=|\s+)[^\s\"']+", f"--max-budget-usd {limit}", template, count=1)
+        else:
             additions.extend(("--max-budget-usd", str(limit)))
         if "--json" not in template:
             additions.append("--json")
@@ -70,8 +75,10 @@ def run(*, repo: Path, worktree_root: Path, work: Path, issue: int, brief: Path,
         commands: list[str], spend_limit: float, command_file: Path | None = None) -> int:
     if len(set(commands)) != len(commands) or len(commands) < 2:
         raise ValueError("provide at least two different --command values")
-    if spend_limit <= 0:
-        raise ValueError("--spend-limit must be greater than zero")
+    if not math.isfinite(spend_limit) or spend_limit <= 0:
+        raise ValueError("--spend-limit must be a finite number greater than zero")
+    if issue <= 0:
+        raise ValueError("issue number must be greater than zero")
     if not brief.is_file():
         raise ValueError(f"issue brief does not exist: {brief}")
     command_file = command_file or Path(os.environ.get("PR_CHAIN_COMMANDS_FILE", Path(__file__).with_name("commands.json")))
@@ -84,6 +91,8 @@ def run(*, repo: Path, worktree_root: Path, work: Path, issue: int, brief: Path,
         raise ValueError("unknown comparison command(s): " + ", ".join(missing))
     prepared = []
     for name in commands:
+        if not isinstance(templates[name], str):
+            raise TypeError(f"comparison command must be text: {name}")
         model_effort = re.fullmatch(r"(.+)-(low|medium|high|max)", name)
         if not model_effort:
             raise ValueError(f"command name must end with a model effort (-low/-medium/-high/-max): {name}")
