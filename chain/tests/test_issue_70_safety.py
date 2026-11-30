@@ -15,6 +15,29 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TMP = pathlib.Path(tempfile.mkdtemp(prefix="issue70-safety--"))
 atexit.register(shutil.rmtree, TMP, True)
+
+
+def child_running(pid):
+    proc_stat = pathlib.Path(f"/proc/{pid}/stat")
+    if proc_stat.exists():
+        return proc_stat.read_text().split(") ", 1)[1][0] != "Z"
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+stat_path = pathlib.Path("/proc/123/stat")
+exists = pathlib.Path.exists
+read_text = pathlib.Path.read_text
+with mock.patch.object(pathlib.Path, "exists", lambda path: True if path == stat_path else exists(path)), \
+        mock.patch.object(pathlib.Path, "read_text",
+                          lambda path, *args, **kwargs: (_ for _ in ()).throw(FileNotFoundError())
+                          if path == stat_path else read_text(path, *args, **kwargs)), \
+        mock.patch.object(os, "kill", side_effect=ProcessLookupError):
+    assert not child_running(123)
+
 os.environ.update(PR_CHAIN_CONFIG=str(ROOT / "chain/tests/test-config.toml"), KIT_WORK=str(TMP / "work"),
                   PR_CHAIN_WT_ROOT=str(TMP / "wt"))
 sys.dont_write_bytecode = True
@@ -40,16 +63,6 @@ pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
 result = pc.run_agent("fix", None, TMP / "brief.md", TMP, outdir, 70)
 assert result["rc"] == 124, result
 child_pid = int(pidfile.read_text())
-def child_running(pid):
-    proc_stat = pathlib.Path(f"/proc/{pid}/stat")
-    if proc_stat.exists():
-        return proc_stat.read_text().split(") ", 1)[1][0] != "Z"
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    return True
-
 deadline = time.monotonic() + 2
 while child_running(child_pid) and time.monotonic() < deadline:
     time.sleep(.02)
