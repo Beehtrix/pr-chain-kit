@@ -1,7 +1,7 @@
 """The Git permissions doctor reports missing/excess grants and never emits credential material."""
+import importlib.util
 import pathlib
 import sys
-import importlib.util
 from types import SimpleNamespace
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
