@@ -1,0 +1,57 @@
+"""Local comparison runs stay isolated and enforce provider budget options; no model calls are made."""
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import compare_runs
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, text=True, capture_output=True).stdout.strip()
+
+
+assert "--max-budget-usd" in compare_runs._spend_capped_command(
+    "claude -p 'Read <brief.md>' --model sonnet --effort low", 0.75)
+codex = compare_runs._spend_capped_command("codex exec -m mock 'Read <brief.md>'", 0.75)
+assert codex[codex.index("exec") + 1:codex.index("exec") + 3] == ["--max-budget-usd", "0.75"]
+
+with tempfile.TemporaryDirectory(prefix="compare-runs-") as temp:
+    root = pathlib.Path(temp)
+    repo, wtroot, work = root / "repo", root / "worktrees", root / "work"
+    repo.mkdir()
+    git_env = {**os.environ, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.invalid",
+               "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.invalid"}
+    subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, env=git_env)
+    (repo / "seed.txt").write_text("same base\n")
+    subprocess.run(["git", "-C", str(repo), "add", "seed.txt"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "seed"], check=True, env=git_env)
+    fake_bin = root / "bin"
+    fake_bin.mkdir()
+    fake = fake_bin / "claude"
+    fake.write_text("#!/bin/sh\nprintf '%s\\n' '{\"type\":\"result\",\"total_cost_usd\":0.25,\"usage\":{\"total_tokens\":12}}'\n")
+    fake.chmod(0o755)
+    brief = root / "issue.md"
+    brief.write_text("Implement the sample issue.\n")
+    commands = {
+        "claude-haiku-low": "claude -p 'Read <brief.md>' --model haiku --effort low",
+        "claude-haiku-medium": "claude -p 'Read <brief.md>' --model haiku --effort medium",
+    }
+    command_file = root / "commands.json"
+    command_file.write_text(json.dumps(commands))
+    os.environ["PR_CHAIN_COMMANDS_FILE"] = str(command_file)
+    os.environ["PATH"] = str(fake_bin) + os.pathsep + os.environ["PATH"]
+    assert compare_runs.run(repo=repo, worktree_root=wtroot, work=work, issue=74, brief=brief,
+                            commands=list(commands), spend_limit=1.0) == 0
+    branches = git(repo, "branch", "--list", "compare/issue-74-*").splitlines()
+    assert len(branches) == 2, branches
+    worktrees = git(repo, "worktree", "list", "--porcelain")
+    assert worktrees.count("worktree ") == 3, worktrees
+    assert all("refs/heads/compare/issue-74-" in line for line in worktrees.splitlines() if line.startswith("branch "))
+    reports = list((work / "comparisons").glob("issue-74-*/*/out.jsonl"))
+    assert len(reports) == 2
+    assert all('"total_cost_usd":0.25' in report.read_text() for report in reports)
+print("PASS")
