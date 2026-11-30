@@ -1,6 +1,8 @@
 """Issue #78: init explains prerequisites, supports a no-write preview, and seeds safe defaults."""
 import os
 import pathlib
+import atexit
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -9,24 +11,25 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 
 def run_init(args=(), answers=(), path=""):
-    with tempfile.TemporaryDirectory(prefix="issue78-init-") as tmp:
-        home = pathlib.Path(tmp) / "home"
-        home.mkdir()
-        if path == "stubs":
-            tools = pathlib.Path(tmp) / "tools"
-            tools.mkdir()
-            for name in ("git", "gh", "codex"):
-                tool = tools / name
-                tool.write_text("#!/bin/sh\nexit 0\n")
-                tool.chmod(0o755)
-            path = str(tools)
-        env = os.environ.copy()
-        env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), PATH=path,
-                   PYTHONPATH=str(ROOT))
-        result = subprocess.run([sys.executable, "-B", "-m", "pr_chain_kit.cli", "init", *args],
-                                input="\n".join(answers) + "\n", text=True, capture_output=True, env=env)
-        cfg_dir = home / ".config" / "pr-chain"
-        return result, cfg_dir
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="issue78-init-"))
+    atexit.register(shutil.rmtree, tmp, True)
+    home = tmp / "home"
+    home.mkdir()
+    if path == "stubs":
+        tools = tmp / "tools"
+        tools.mkdir()
+        for name in ("git", "gh", "codex"):
+            tool = tools / name
+            tool.write_text("#!/bin/sh\nexit 0\n")
+            tool.chmod(0o755)
+        path = str(tools)
+    env = os.environ.copy()
+    env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"), PATH=path,
+               PYTHONPATH=str(ROOT))
+    result = subprocess.run([sys.executable, "-B", "-m", "pr_chain_kit.cli", "init", *args],
+                            input="\n".join(answers) + "\n", text=True, capture_output=True, env=env)
+    cfg_dir = home / ".config" / "pr-chain"
+    return result, cfg_dir
 
 
 # A dry run must be usable from a clean machine and name fixes for every missing prerequisite.
