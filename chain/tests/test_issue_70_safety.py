@@ -89,6 +89,8 @@ except SystemExit as exc:
 else:
     raise AssertionError("daily token cap did not refuse a run at the cap")
 assert pc.result_tokens({"total_token_usage": {"input_tokens": 12, "output_tokens": 4}}) == 16
+assert pc.result_tokens({"usage": {"input_tokens": 2, "output_tokens": 3,
+                                    "cache_read_input_tokens": 900}}) == 905
 pc.LEDGER.write_text("not json\n")
 try:
     pc.check_daily_token_cap()
