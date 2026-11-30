@@ -33,12 +33,13 @@ def run_init(args=(), answers=(), path=""):
 answers = ("owner/project", "~/src/project", "alice", "review-bot", "ci/tests")
 result, cfg_dir = run_init(("--dry-run",), answers, path="")
 assert result.returncode == 0, result.stderr
-for requirement, remedy in (("Python", "install Python"), ("git", "install Git"),
-                            ("gh", "install GitHub CLI"), ("claude or codex", "install an agent CLI"),
+for requirement, remedy in (("git", "install Git"), ("gh", "install GitHub CLI"),
+                            ("claude or codex", "install an agent CLI"),
                             ("checkout", "git clone")):
     assert requirement.lower() in result.stdout.lower(), result.stdout
     assert remedy.lower() in result.stdout.lower(), result.stdout
 assert "dry run" in result.stdout.lower(), result.stdout
+assert "Python 3.11+" in result.stdout, result.stdout
 assert not cfg_dir.exists(), "dry run wrote configuration files"
 
 # The normal path writes the interview answers and bounded defaults, with sandboxing enabled.
