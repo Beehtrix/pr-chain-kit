@@ -45,3 +45,14 @@ def test_markdown_export_summarizes_success_and_rework(tmp_path):
     assert "Rework rate: 1 of 2 (50%)" in result
     assert "Unknown actual costs: 2 agent runs" in result
     assert "Issue #7" in result
+
+
+def test_markdown_export_labels_all_unknown_group_spend_as_unknown():
+    rows = report.project_rows([
+        {"pr": 73, "stage": "agent", "role": "review", "model": "model-x", "secs": 4, "cost": None},
+    ])
+
+    result = report.render_project_markdown(rows)
+
+    assert "- Issue #unknown: 1 agent runs; actual effort 4s; actual spend unknown; 1 unknown costs; estimates and size unknown" in result
+    assert "- model-x / review: 1 runs; actual effort 4s; actual spend unknown; 1 unknown costs" in result
