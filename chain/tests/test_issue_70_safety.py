@@ -53,10 +53,11 @@ pc.TRIPWIRE_CFG = TMP / "settings.json"
 pc.STOPFILE = TMP / "STOP"
 pc.TRIPWIRE_CFG.write_text("{}")
 real_snapshot, real_damage = pc.cfg_snapshot, pc.cfg_damage
+real_popen = pc.subprocess.Popen
 pc.cfg_snapshot = lambda: {"before": True}
 pc.cfg_damage = lambda before, after: (["settings.api_key"], [])
 pc.agent_cmd = lambda *a, **k: ["unused"]
-pc.subprocess.run = mock.Mock(side_effect=RuntimeError("runner failed"))
+pc.subprocess.Popen = mock.Mock(side_effect=RuntimeError("runner failed"))
 try:
     try:
         pc.run_agent("fix", None, TMP / "brief.md", TMP, TMP / "exception-agent", 70)
@@ -66,6 +67,7 @@ try:
         raise AssertionError("tripwire did not run after agent exception")
 finally:
     pc.cfg_snapshot, pc.cfg_damage = real_snapshot, real_damage
+    pc.subprocess.Popen = real_popen
 
 # Daily cap is opt-in and fails closed if the ledger is unreadable or lacks token usage.
 pc.LIM["daily_token_cap"] = 100
