@@ -21,6 +21,9 @@ assert codex[codex.index("exec") + 1:codex.index("exec") + 3] == ["--max-budget-
 wrapped = compare_runs._spend_capped_command(
     'zsh -lic "codex exec -m mock \'Read <brief.md>\' </dev/null"', 0.75)
 assert "codex exec --max-budget-usd 0.75" in wrapped[2]
+assert "--json" in wrapped[2]
+assert compare_runs._result('{"type":"turn.completed","usage":{"input_tokens":8,"output_tokens":4}}') == {
+    "cost": None, "tokens": 12}
 
 with tempfile.TemporaryDirectory(prefix="compare-runs-") as temp:
     root = pathlib.Path(temp)
