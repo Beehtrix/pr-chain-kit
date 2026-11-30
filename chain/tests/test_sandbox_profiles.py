@@ -11,6 +11,8 @@ root = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "chain"))
 import config
 
+bwrap_probe_available = sys.platform.startswith("linux") and shutil.which("bwrap") is not None
+
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="sandbox-profiles--"))
 writable_dir = tmp / "profile-output"
 writable_dir.mkdir()
@@ -54,7 +56,7 @@ cmd = pc.readonly_agent_command("review", ["agent"], outdir, profile=profile)
 assert "--unshare-net" in cmd, cmd
 assert ["--ro-bind", "/", "/"] == cmd[cmd.index("--ro-bind"):cmd.index("--ro-bind") + 3], cmd
 assert ["--bind", str(writable_dir), str(writable_dir)] == cmd[cmd.index("--bind"):cmd.index("--bind") + 3], cmd
-if shutil.which("bwrap"):
+if bwrap_probe_available:
     allowed = writable_dir / "allowed.txt"
     denied = tmp / "denied.txt"
     probe = "import pathlib,sys; pathlib.Path(sys.argv[1]).write_text('ok'); " \
