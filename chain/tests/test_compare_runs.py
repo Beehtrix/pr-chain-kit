@@ -16,6 +16,9 @@ def git(repo, *args):
 
 assert "--max-budget-usd" in compare_runs._spend_capped_command(
     "claude -p 'Read <brief.md>' --model sonnet --effort low", 0.75)
+wrapped_claude = compare_runs._spend_capped_command(
+    'zsh -lic "claude -p \'Read <brief.md>\' --model sonnet --effort low"', 0.75)
+assert "claude --max-budget-usd 0.75" in wrapped_claude[2]
 codex = compare_runs._spend_capped_command("codex exec -m mock 'Read <brief.md>'", 0.75)
 assert codex[codex.index("exec") + 1:codex.index("exec") + 3] == ["--max-budget-usd", "0.75"]
 wrapped = compare_runs._spend_capped_command(
