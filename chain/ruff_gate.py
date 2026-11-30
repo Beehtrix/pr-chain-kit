@@ -1,0 +1,85 @@
+"""Check Ruff findings that overlap staged added lines."""
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+def staged_findings(root, command):
+    merge_head = subprocess.run(
+        ["git", "rev-parse", "--git-path", "MERGE_HEAD"], cwd=root,
+        capture_output=True, text=True, check=True,
+    ).stdout.strip()
+    if Path(root, merge_head).exists():
+        return []
+    names = subprocess.run(
+        ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMR"],
+        cwd=root, capture_output=True, text=True, check=True,
+    ).stdout.splitlines()
+    names = [name for name in names if name.endswith(".py")]
+    if not names:
+        return []
+    diff = subprocess.run(
+        ["git", "diff", "--cached", "--unified=0", "--", *names],
+        cwd=root, capture_output=True, text=True, check=True,
+    ).stdout
+    spans = {}
+    current = None
+    for line in diff.splitlines():
+        if line.startswith("+++") and "/" in line:
+            current = line.split("/", 1)[1]
+            spans.setdefault(current, [])
+        elif current and line.startswith("@@"):
+            match = re.search(r"\+(\d+)(?:,(\d+))?", line)
+            if match:
+                start, count = int(match.group(1)), int(match.group(2) or 1)
+                spans[current].append((start, start + count - 1))
+    files = [str(Path(root, name)) for name in spans]
+    if not files:
+        return []
+    result = subprocess.run(
+        [*command, "check", "--output-format", "json", *files],
+        cwd=root, capture_output=True, text=True, check=False,
+    )
+    if result.returncode not in (0, 1):
+        return ["Ruff could not run: " + (result.stderr or result.stdout).strip()]
+    try:
+        findings = json.loads(result.stdout or "[]")
+    except ValueError:
+        return ["Ruff output unreadable: " + (result.stdout or result.stderr).strip()]
+    bad = []
+    for finding in findings:
+        name = Path(finding["filename"]).resolve().relative_to(Path(root).resolve()).as_posix()
+        row = (finding.get("location") or {}).get("row", 0)
+        if any(start <= row <= end for start, end in spans.get(name, [])):
+            bad.append(f"{name}:{row} {finding.get('code')} {finding.get('message')}")
+    return bad
+
+
+def install_hook(root, python, script):
+    subprocess.run(["git", "config", "extensions.worktreeConfig", "true"], cwd=root, check=True)
+    subprocess.run(["git", "config", "--worktree", "core.hooksPath", ".pr-chain-hooks"], cwd=root, check=True)
+    hook = Path(root, ".pr-chain-hooks", "pre-commit")
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    hook.write_text(
+        "#!/bin/sh\n"
+        f'exec "{python}" -B "{script}" --staged -- "{python}" -m ruff\n'
+    )
+    hook.chmod(0o755)
+
+
+def main():
+    if len(sys.argv) < 3 or sys.argv[1] != "--staged" or "--" not in sys.argv:
+        raise SystemExit("usage: ruff_gate.py --staged -- <python> -m ruff")
+    separator = sys.argv.index("--")
+    findings = staged_findings(Path.cwd(), sys.argv[separator + 1:])
+    if findings:
+        print("Ruff findings on staged added lines:", file=sys.stderr)
+        print("\n".join(findings), file=sys.stderr)
+        raise SystemExit(1)
+    print("ruff added lines: clean")
+
+
+if __name__ == "__main__":
+    main()
