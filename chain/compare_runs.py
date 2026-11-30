@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> str:
-    result = subprocess.run(["git", "-C", str(repo), *args], text=True, capture_output=True)
+    result = subprocess.run(["git", "-C", str(repo), *args], check=False, text=True, capture_output=True)
     if check and result.returncode:
         raise RuntimeError((result.stderr or result.stdout).strip())
     return result.stdout.strip()

@@ -3826,7 +3826,7 @@ def main():
     elif a.cmd == "clean":
         cmd_clean(a)
     elif a.cmd == "compare":
-        import compare_runs  # noqa: E402
+        import compare_runs
         try:
             raise SystemExit(compare_runs.run(repo=CHECKOUT, worktree_root=WT_ROOT, work=WORK, issue=a.issue,
                                               brief=a.brief.expanduser().resolve(), commands=a.command,
