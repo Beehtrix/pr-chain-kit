@@ -60,21 +60,22 @@ else:
 '''
 
 
-def land(required_red=False):
-    fake = tmp / ("required-red" if required_red else "optional-red")
+def land(required_red=False, required_result="SUCCESS"):
+    fake = tmp / ("required-red" if required_red else "required-" + required_result.lower())
     fake.mkdir(exist_ok=True)
     gh = fake / "gh"
     gh.write_text(fake_gh)
     gh.chmod(0o755)
     (fake / "world.json").write_text(json.dumps({
         "required_red": required_red,
+        "required_result": required_result,
         "pr": {
             "state": "OPEN", "isDraft": False, "author": {"login": "contributor"},
             "headRefOid": head, "baseRefOid": base, "baseRefName": "main",
             "mergeStateStatus": "UNSTABLE", "reviewDecision": "APPROVED",
             "mergedBy": None, "mergeCommit": None,
             "statusCheckRollup": [
-                {"name": "ci/tests", "conclusion": "SUCCESS"},
+                {"name": "ci/tests", "conclusion": required_result},
                 {"name": "import-smoke", "conclusion": "FAILURE"},
                 {"name": "voice-smoke", "conclusion": "SKIPPED"},
                 {"name": "neutral-smoke", "conclusion": "NEUTRAL"},
@@ -100,6 +101,10 @@ check("optional red and skipped/neutral checks are not reported as required red"
 rc, out, calls, merged = land(required_red=True)
 check("required FAILURE stops before approval or merge", (rc != 0, merged,
       any(call[:2] == ["pr", "review"] for call in calls)), (True, False, False))
+
+for result in ("SKIPPED", "NEUTRAL"):
+    rc, out, calls, merged = land(required_result=result)
+    check(f"required {result} is not treated as red", (rc, merged), (0, True))
 
 print("\nFAILED: " + ", ".join(fails) if fails else "\nall issue #105 checks passed")
 sys.exit(1 if fails else 0)
