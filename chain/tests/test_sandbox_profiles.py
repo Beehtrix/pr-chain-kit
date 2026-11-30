@@ -73,4 +73,18 @@ except RuntimeError as exc:
 else:
     raise AssertionError("an unavailable profile backend must stop the stage")
 
+records = []
+pc.ledger = lambda **row: records.append(row)
+pc.log = lambda _: None
+pc.runner = lambda _: ("stub", "stub")
+pc.agent_cmd = lambda *args, **kwargs: [sys.executable, "-c", "print('finished')"]
+pc.stage_tmp_env = lambda cwd, env, fresh: env
+pc.cfg_snapshot = dict
+pc.cfg_damage = lambda before, after: ([], [])
+pc.readonly_agent_command = lambda role, command, outdir, profile=None, home=None: command
+pc.LIM["daily_token_cap"] = float("inf")
+result = pc.run_agent("review", "test-model", tmp / "brief.md", wt, outdir, 75)
+assert result["rc"] == 0, result
+assert records[-1]["sandbox_profile"] == "locked", records[-1]
+
 print("all named sandbox profile checks passed")
