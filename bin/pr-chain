@@ -1516,8 +1516,14 @@ def ruff_added(wt, base, head, changed):
     py = [c for c in changed if c.endswith(".py") and (wt / c).exists()]
     if not py:
         return []
-    r = sh(str(PY), "-m", "ruff", "check", "--output-format", "json", *[str(wt / c) for c in py],
+    ruff_bin = Path(PY).with_name("ruff")
+    if not ruff_bin.is_file():
+        ruff_bin = Path(shutil.which("ruff") or "")
+    cmd = ([str(ruff_bin), "check"] if ruff_bin.is_file() else [str(PY), "-m", "ruff", "check"])
+    r = sh(*cmd, "--output-format", "json", *[str(wt / c) for c in py],
            cwd=wt, env=dict(config.child_env(), HOME=str(SCRATCH_HOME)))
+    if r.returncode and not r.stdout.strip():
+        return ["ruff failed: " + (r.stderr or "no output")[-120:]]
     try:
         found = json.loads(r.stdout or "[]")
     except ValueError:
