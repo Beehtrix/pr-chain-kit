@@ -1,6 +1,7 @@
 """The stage hook rejects new Ruff findings and accepts clean staged Python."""
 import importlib.util
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,17 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="ruff-precommit-")).resolve()
 
+ruff_python = None
+for candidate in (sys.executable, shutil.which("python3") or ""):
+    if candidate and subprocess.run(
+        [candidate, "-m", "ruff", "--version"], capture_output=True, check=False,
+    ).returncode == 0:
+        ruff_python = candidate
+        break
+if ruff_python is None:
+    print("skip test_ruff_precommit: no python with ruff (set KIT_PYTHON)")
+    sys.exit(0)
+
 
 def git(*args, check=True):
     return subprocess.run(
@@ -20,7 +32,7 @@ def git(*args, check=True):
 
 
 git("init", "-q", "-b", "main")
-gate.install_hook(tmp, sys.executable, root / "chain/ruff_gate.py")
+gate.install_hook(tmp, ruff_python, root / "chain/ruff_gate.py")
 (tmp / "sample.py").write_text("import os\nprint('ok')\n")
 git("add", "sample.py")
 rejected = git("commit", "-m", "bad import", check=False)
