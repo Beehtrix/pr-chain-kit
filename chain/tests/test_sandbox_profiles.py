@@ -10,11 +10,13 @@ sys.path.insert(0, str(root / "chain"))
 import config
 
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="sandbox-profiles--"))
+writable_dir = tmp / "profile-output"
+writable_dir.mkdir()
 data = {
     "agent": {
-        "profiles": {
+        "sandbox_profiles": {
             "locked": {
-                "writable": ["/tmp/profile-output"],
+                "writable": [str(writable_dir)],
                 "network": False,
                 "env_allowlist": ["PATH", "LANG"],
                 "home": "per-stage",
@@ -48,7 +50,8 @@ pc._tracked_symlink_targets = lambda _: set()
 pc.shutil.which = lambda name: "/usr/bin/bwrap" if name == "bwrap" else None
 cmd = pc.readonly_agent_command("review", ["agent"], outdir, profile=profile)
 assert "--unshare-net" in cmd, cmd
-assert ["--bind", "/tmp/profile-output", "/tmp/profile-output"] == cmd[cmd.index("--bind"):cmd.index("--bind") + 3], cmd
+assert ["--ro-bind", "/", "/"] == cmd[cmd.index("--ro-bind"):cmd.index("--ro-bind") + 3], cmd
+assert ["--bind", str(writable_dir), str(writable_dir)] == cmd[cmd.index("--bind"):cmd.index("--bind") + 3], cmd
 
 bad = dict(profile, backend="unavailable-container")
 try:
