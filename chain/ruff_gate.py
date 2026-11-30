@@ -44,6 +44,9 @@ def staged_findings(root, command):
     )
     if result.returncode not in (0, 1):
         return ["Ruff could not run: " + (result.stderr or result.stdout).strip()]
+    if result.returncode == 1 and not result.stdout.strip():
+        detail = (result.stderr or "exit status 1 without JSON output").strip()
+        return ["Ruff could not run: " + detail]
     try:
         findings = json.loads(result.stdout or "[]")
     except ValueError:

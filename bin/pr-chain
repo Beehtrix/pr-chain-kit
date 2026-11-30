@@ -1524,8 +1524,9 @@ def ruff_added(wt, base, head, changed):
         return []
     r = sh(str(PY), "-m", "ruff", "check", "--output-format", "json", *[str(wt / c) for c in py],
            cwd=wt, env=dict(config.child_env(), HOME=str(SCRATCH_HOME)))
-    if r.returncode not in (0, 1):
-        return ["ruff could not run: " + (r.stderr or r.stdout)[-120:]]
+    if r.returncode not in (0, 1) or (r.returncode == 1 and not r.stdout.strip()):
+        detail = (r.stderr or r.stdout).strip()[-120:] or f"exit status {r.returncode} without JSON output"
+        return ["ruff could not run: " + detail]
     try:
         found = json.loads(r.stdout or "[]")
     except ValueError:
