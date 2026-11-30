@@ -61,6 +61,10 @@ with mock.patch.object(pathlib.Path, "exists", return_value=True), mock.patch.ob
         pathlib.Path, "read_text", side_effect=FileNotFoundError):
     assert not child_running(123), "a process that disappeared during the /proc read is stopped"
 
+with mock.patch.object(pathlib.Path, "exists", return_value=True), mock.patch.object(
+        pathlib.Path, "read_text", side_effect=ProcessLookupError):
+    assert not child_running(123), "a reaped process during the /proc read is stopped"
+
 
 deadline = time.monotonic() + 2
 while child_running(child_pid) and time.monotonic() < deadline:
