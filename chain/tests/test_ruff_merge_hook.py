@@ -14,9 +14,9 @@ tmp = pathlib.Path(tempfile.mkdtemp(prefix="ruff-merge-hook-")).resolve()
 atexit.register(shutil.rmtree, tmp, True)
 
 
-def git(*args, check=True):
+def git(*args, cwd=tmp, check=True):
     return subprocess.run(
-        ["git", "-C", str(tmp), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
+        ["git", "-C", str(cwd), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", *args],
         capture_output=True, text=True, check=check,
     )
 
@@ -25,15 +25,12 @@ git("init", "-q", "-b", "main")
 (tmp / "README.md").write_text("base\n")
 git("add", "README.md")
 git("commit", "-m", "base")
-base = git("rev-parse", "HEAD").stdout.strip()
-git("checkout", "-b", "pr")
-gate.install_hook(tmp, "/usr/bin/python3", root / "chain/ruff_gate.py")
-git("checkout", "main")
+git("worktree", "add", "-b", "pr", str(tmp / "pr"), "HEAD")
+gate.install_hook(tmp / "pr", "/usr/bin/python3", root / "chain/ruff_gate.py")
 (tmp / "main_debt.py").write_text("import os\nprint('main')\n")
 git("add", "main_debt.py")
 git("commit", "-m", "main lint debt")
-git("checkout", "pr")
-git("merge", "--no-ff", "--no-commit", "main")
-merged = git("commit", "-m", "merge main", check=False)
+git("merge", "--no-ff", "--no-commit", "main", cwd=tmp / "pr")
+merged = git("commit", "-m", "merge main", cwd=tmp / "pr", check=False)
 assert merged.returncode == 0, merged.stderr
 print("test_ruff_merge_hook: PASS (main branch Ruff debt does not block merge)")
