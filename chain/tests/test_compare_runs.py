@@ -18,9 +18,12 @@ assert "--max-budget-usd" in compare_runs._spend_capped_command(
     "claude -p 'Read <brief.md>' --model sonnet --effort low", 0.75)
 assert "claude --max-budget-usd 0.75" in " ".join(compare_runs._spend_capped_command(
     "claude --max-budget-usd 9 -p 'Read <brief.md>' --model sonnet --effort low", 0.75))
-wrapped_claude = compare_runs._spend_capped_command(
-    'zsh -lic "claude -p \'Read <brief.md>\' --model sonnet --effort low"', 0.75)
-assert "claude --max-budget-usd 0.75" in wrapped_claude[2]
+try:
+    compare_runs._spend_capped_command(
+        'zsh -lic "claude -p \'Read <brief.md>\' --model sonnet --effort low"', 0.75)
+    raise AssertionError("shell-wrapped provider command accepted")
+except ValueError as exc:
+    assert "direct Claude" in str(exc)
 for codex_template in (
     "codex exec -m mock 'Read <brief.md>'",
     'zsh -lic "codex exec -m mock \'Read <brief.md>\' </dev/null"',
