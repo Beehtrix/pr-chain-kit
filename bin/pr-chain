@@ -1085,6 +1085,7 @@ def render(tpl, **kv):
     text = config.prompt_file(tpl).read_text()
     for k, v in {"{{ENV}}": "".join(f" {a}={b}" for a, b in CFG.agent_env.items()),   # extra env from pr-chain.toml [agent]
                  "{{RULES_DOC}}": CFG.rules_doc,                                      # the repo's own contributor rules
+                 "{{RUFF_GATE}}": str(ROOT / "chain/ruff_gate.py"),
                  "{{FE}}": CFG.ui_frontend_dir, "{{FRAG_DIR}}": CFG.fragment_dir,
                  "{{PW_CACHE}}": (f"PLAYWRIGHT_BROWSERS_PATH={CFG.playwright_browsers} " if CFG.playwright_browsers else "")}.items():
         text = text.replace(k, v)
