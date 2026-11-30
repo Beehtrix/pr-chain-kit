@@ -31,7 +31,7 @@ def samples(ledger, models):
         if not isinstance(row, dict):
             continue
         role = row.get("role")
-        if row.get("stage") != "agent" or role not in found:
+        if row.get("stage") != "agent" or not isinstance(role, str) or role not in found:
             continue
         model = str(row.get("model") or "")
         if models.get(role) and model != models[role]:
