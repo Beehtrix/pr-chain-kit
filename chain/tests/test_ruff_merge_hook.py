@@ -22,17 +22,18 @@ def git(*args, check=True):
 
 
 git("init", "-q", "-b", "main")
-gate.install_hook(tmp, "/usr/bin/python3", root / "chain/ruff_gate.py")
 (tmp / "README.md").write_text("base\n")
 git("add", "README.md")
 git("commit", "-m", "base")
-git("checkout", "-b", "side")
+base = git("rev-parse", "HEAD")
+git("checkout", "-b", "pr")
+gate.install_hook(tmp, "/usr/bin/python3", root / "chain/ruff_gate.py")
+git("checkout", "-b", "main", base)
 (tmp / "main_debt.py").write_text("import os\nprint('main')\n")
 git("add", "main_debt.py")
 git("commit", "-m", "main lint debt")
-git("checkout", "main")
-git("checkout", "-b", "pr")
-git("merge", "--no-ff", "--no-commit", "side")
+git("checkout", "pr")
+git("merge", "--no-ff", "--no-commit", "main")
 merged = git("commit", "-m", "merge main", check=False)
 assert merged.returncode == 0, merged.stderr
 print("test_ruff_merge_hook: PASS (main branch Ruff debt does not block merge)")
