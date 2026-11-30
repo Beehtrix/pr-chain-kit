@@ -28,6 +28,42 @@ a clone use `python3 -B bin/pr-chain ...`. Every project-specific value lives in
 `[accounts] checks` is a TOML string list, so names containing commas stay intact. The chain passes that list to
 agent-kit as a `json:`-prefixed JSON array in `KIT_CHECKS`; existing comma-separated `KIT_CHECKS` values remain supported.
 
+## GitHub access for a shared organization instance
+
+Install one GitHub App in the organization and select only the repositories that the shared instance will serve. Give it
+these repository permissions:
+
+| Permission | Access | Used for |
+|---|---|---|
+| Contents | Read and write | Read branches and push reviewed changes |
+| Pull requests | Read and write | Read, create, comment on, review and merge pull requests |
+| Issues | Read and write | Read issues and file follow-up issues |
+| Checks | Read | Read required CI results |
+| Metadata | Read | Required by GitHub for repository access |
+
+`Commit statuses: read` and `Workflows: write` are optional. Add them only when the instance must read legacy commit
+statuses or push changes to workflow files. The doctor accepts these two known optional grants; remove either when the
+corresponding workflow does not use it. It reports all other grants beyond the required set as excessive.
+
+Put the App installation credential in the host's secret manager and expose it to the `pr-chain` process as `GH_TOKEN`
+or `GITHUB_TOKEN`. Never put a token or private key in `pr-chain.toml`, a repository, a command argument, or a log. Use
+short-lived installation tokens; renew them before their one-hour expiry. Store the App private key only in the secret
+manager, rotate it by adding a replacement key in GitHub, updating the secret, confirming the service can authenticate,
+then removing the old key. Limit the installation to selected repositories and revisit its permissions when the workflow
+changes.
+
+For setup, create a GitHub App owned by the organization, set the repository permissions above, install it on the
+selected repositories, and configure the host's secret manager to mint and refresh installation tokens. The kit does not
+create the App or manage the cloud secret manager. Run `pr-chain permissions` after configuring the service environment;
+it checks the App installation permissions for the configured `[repo].slug` and returns a nonzero status when grants are
+missing or excessive. For a classic token it checks the required `repo` and `workflow` scopes. Fine-grained token grants
+are not exposed by GitHub's user response, so the doctor reports them as unverifiable; use the token's GitHub settings to
+confirm repository selection, expiry, and permissions. The doctor never displays credential values.
+
+The minimum supported setup still uses one `[repo].slug` per chain process. A shared host can run separate configured
+processes for several repositories against the same App installation. Who may start or stop those processes, change
+budgets, or approve merges, and a cross-repository audit log, are future work.
+
 ## Stage order
 
 0. Carry before review. A new run first looks for an earlier audit or addendum PASS of this PR with no
