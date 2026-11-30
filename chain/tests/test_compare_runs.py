@@ -24,6 +24,12 @@ assert "codex exec --max-budget-usd 0.75" in wrapped[2]
 assert "--json" in wrapped[2]
 assert compare_runs._result('{"type":"turn.completed","usage":{"input_tokens":8,"output_tokens":4}}') == {
     "cost": None, "tokens": 12}
+kit_root = pathlib.Path(__file__).resolve().parents[2]
+for command_file in (kit_root / "chain/commands.json", kit_root / "examples/kollab/commands.json"):
+    definitions = json.loads(command_file.read_text())
+    for family in ("claude-haiku", "claude-sonnet", "claude-opus", "codex-luna", "codex-terra", "codex-sol"):
+        assert f"{family}-low" in definitions, (command_file, family, "low")
+        assert f"{family}-medium" in definitions, (command_file, family, "medium")
 
 with tempfile.TemporaryDirectory(prefix="compare-runs-") as temp:
     root = pathlib.Path(temp)
