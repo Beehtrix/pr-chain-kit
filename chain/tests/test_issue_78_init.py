@@ -16,6 +16,7 @@ def run_init(args=(), answers=(), path=""):
     home = tmp / "home"
     home.mkdir()
     if path == "stubs":
+        (home / "src" / "project").mkdir(parents=True)
         tools = tmp / "tools"
         tools.mkdir()
         for name in ("git", "gh", "codex"):
