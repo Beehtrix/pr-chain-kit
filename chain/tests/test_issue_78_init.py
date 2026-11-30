@@ -33,7 +33,7 @@ def run_init(args=(), answers=(), path=""):
 answers = ("owner/project", "~/src/project", "alice", "review-bot", "ci/tests")
 result, cfg_dir = run_init(("--dry-run",), answers, path="")
 assert result.returncode == 0, result.stderr
-for requirement, remedy in (("git", "install Git"), ("gh", "install GitHub CLI"),
+for requirement, remedy in (("git", "install Git"), ("gh", "install gh"),
                             ("claude or codex", "install an agent CLI"),
                             ("checkout", "git clone")):
     assert requirement.lower() in result.stdout.lower(), result.stdout
