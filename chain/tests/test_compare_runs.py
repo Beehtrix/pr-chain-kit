@@ -16,6 +16,8 @@ def git(repo, *args):
 
 assert "--max-budget-usd" in compare_runs._spend_capped_command(
     "claude -p 'Read <brief.md>' --model sonnet --effort low", 0.75)
+assert "claude --max-budget-usd 0.75" in " ".join(compare_runs._spend_capped_command(
+    "claude --max-budget-usd 9 -p 'Read <brief.md>' --model sonnet --effort low", 0.75))
 wrapped_claude = compare_runs._spend_capped_command(
     'zsh -lic "claude -p \'Read <brief.md>\' --model sonnet --effort low"', 0.75)
 assert "claude --max-budget-usd 0.75" in wrapped_claude[2]
@@ -27,6 +29,12 @@ assert "codex exec --max-budget-usd 0.75" in wrapped[2]
 assert "--json" in wrapped[2]
 assert compare_runs._result('{"type":"turn.completed","usage":{"input_tokens":8,"output_tokens":4}}') == {
     "cost": None, "tokens": 12}
+try:
+    compare_runs.run(repo=pathlib.Path("."), worktree_root=pathlib.Path("."), work=pathlib.Path("."),
+                     issue=74, brief=pathlib.Path("missing"), commands=["one-low", "two-high"], spend_limit=float("nan"))
+    raise AssertionError("NaN spend limit accepted")
+except ValueError as exc:
+    assert "finite" in str(exc)
 kit_root = pathlib.Path(__file__).resolve().parents[2]
 for command_file in (kit_root / "chain/commands.json", kit_root / "examples/kollab/commands.json"):
     definitions = json.loads(command_file.read_text())
