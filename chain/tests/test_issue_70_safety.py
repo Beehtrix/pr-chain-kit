@@ -40,6 +40,8 @@ pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
 result = pc.run_agent("fix", None, TMP / "brief.md", TMP, outdir, 70)
 assert result["rc"] == 124, result
 child_pid = int(pidfile.read_text())
+
+
 def child_running(pid):
     proc_stat = pathlib.Path(f"/proc/{pid}/stat")
     if proc_stat.exists():
@@ -49,6 +51,13 @@ def child_running(pid):
     except ProcessLookupError:
         return False
     return True
+
+
+# A process can exit after exists() and before read_text(); that is already stopped.
+with mock.patch.object(pathlib.Path, "exists", return_value=True), mock.patch.object(
+        pathlib.Path, "read_text", side_effect=FileNotFoundError):
+    assert not child_running(123), "a process that disappeared during the /proc read is stopped"
+
 
 deadline = time.monotonic() + 2
 while child_running(child_pid) and time.monotonic() < deadline:
