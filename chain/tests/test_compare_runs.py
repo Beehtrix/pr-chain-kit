@@ -18,6 +18,9 @@ assert "--max-budget-usd" in compare_runs._spend_capped_command(
     "claude -p 'Read <brief.md>' --model sonnet --effort low", 0.75)
 codex = compare_runs._spend_capped_command("codex exec -m mock 'Read <brief.md>'", 0.75)
 assert codex[codex.index("exec") + 1:codex.index("exec") + 3] == ["--max-budget-usd", "0.75"]
+wrapped = compare_runs._spend_capped_command(
+    'zsh -lic "codex exec -m mock \'Read <brief.md>\' </dev/null"', 0.75)
+assert "codex exec --max-budget-usd 0.75" in wrapped[2]
 
 with tempfile.TemporaryDirectory(prefix="compare-runs-") as temp:
     root = pathlib.Path(temp)
@@ -56,4 +59,8 @@ with tempfile.TemporaryDirectory(prefix="compare-runs-") as temp:
     reports = list((work / "comparisons").glob("issue-74-*/*/out.jsonl"))
     assert len(reports) == 2
     assert all('"total_cost_usd":0.25' in report.read_text() for report in reports)
+    result_file = next((work / "comparisons").glob("issue-74-*/results.json"))
+    saved = json.loads(result_file.read_text())
+    assert [(run["model"], run["effort"], run["spend_limit_usd"]) for run in saved["runs"]] == [
+        ("haiku", "low", 1.0), ("haiku", "medium", 1.0)]
 print("PASS")
