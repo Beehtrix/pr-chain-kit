@@ -19,21 +19,30 @@ def _git(repo: Path, *args: str, check: bool = True) -> str:
 
 
 def _spend_capped_command(template: str, limit: float) -> list[str]:
-    """Add an enforceable per-invocation budget option to a configured command."""
+    """Add an enforceable budget option to a direct Claude command."""
     template = template.replace("<brief.md>", "{brief}")
-    if re.search(r"\bcodex\s+exec\b", template):
-        raise ValueError("Codex comparison commands cannot enforce a per-run spend limit")
-    if re.search(r"\bclaude\b", template):
-        if re.search(r"--max-budget-usd(?:=|\s+)[^\s\"']+", template):
-            template = re.sub(r"--max-budget-usd(?:=|\s+)[^\s\"']+", f"--max-budget-usd {limit}", template, count=1)
-        else:
-            template = re.sub(r"\bclaude\b", f"claude --max-budget-usd {limit}", template, count=1)
     command = shlex.split(template)
+    if not command:
+        raise ValueError("comparison command cannot be empty")
+    if Path(command[0]).name == "codex":
+        raise ValueError("Codex comparison commands cannot enforce a per-run spend limit")
+    if command[0] != "claude":
+        raise ValueError("comparison commands must invoke direct Claude; Codex and wrapped commands cannot enforce a spend limit")
     if "{brief}" not in " ".join(command):
         raise ValueError("comparison command must contain <brief.md>")
-    if not re.search(r"\bclaude\b", template):
-        raise ValueError("comparison commands must invoke Claude so the spend limit can be enforced")
-    return command
+    capped = [command[0]]
+    index = 1
+    while index < len(command):
+        argument = command[index]
+        if argument == "--max-budget-usd":
+            index += 2
+            continue
+        if argument.startswith("--max-budget-usd="):
+            index += 1
+            continue
+        capped.append(argument)
+        index += 1
+    return [capped[0], "--max-budget-usd", str(limit), *capped[1:]]
 
 
 def _result(output: str) -> dict:
