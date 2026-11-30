@@ -49,7 +49,6 @@ import math
 import os
 import re
 import shlex
-import signal
 import shutil
 import signal
 import subprocess
@@ -814,11 +813,12 @@ def _run_agent(role, model, brief, cwd, outdir, pr, home):
                 try:
                     proc.wait(timeout=2)
                 except subprocess.TimeoutExpired:
-                    try:
-                        os.killpg(proc.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
-                    proc.wait()
+                    pass
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                proc.wait()
                 rc = 124
         turns = cost = tokens = None
         try:
@@ -828,9 +828,9 @@ def _run_agent(role, model, brief, cwd, outdir, pr, home):
                     turns, cost = j.get("num_turns"), j.get("total_cost_usd")
                     tokens = result_tokens(j)
                     break
-        except Exception:
+        except (OSError, ValueError, TypeError):
             pass
-        res = dict(rc=rc, secs=int(time.time() - t0), turns=turns, cost=cost, tokens=tokens)
+        res = {"rc": rc, "secs": int(time.time() - t0), "turns": turns, "cost": cost, "tokens": tokens}
         ledger(stage="agent", pr=pr, role=role, model=model, dir=str(outdir), **res)
         return res
     finally:
