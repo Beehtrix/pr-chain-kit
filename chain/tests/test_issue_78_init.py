@@ -53,4 +53,10 @@ config = (cfg_dir / "pr-chain.toml").read_text()
 assert "daily_token_cap = 500000" in config, config
 assert "require_sandbox = true" in config, config
 assert 'slug = "owner/project"' in config, config
+
+# Missing prerequisites must be reported before normal setup writes configuration.
+result, cfg_dir = run_init((), answers, path="")
+assert result.returncode == 0, result.stderr
+assert "missing:" in result.stdout, result.stdout
+assert not cfg_dir.exists(), "init wrote configuration despite missing prerequisites"
 print("issue 78 init checks, dry run, and defaults: ok")
