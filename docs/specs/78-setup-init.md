@@ -1,7 +1,7 @@
 # Guided first-run setup
 
-Issue: #78  
-Status: Implemented  
+Issue: #78<br>
+Status: Implemented<br>
 Owner: pr-chain maintainers
 
 ## Problem
