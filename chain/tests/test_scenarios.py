@@ -938,7 +938,7 @@ except RuntimeError:
     pass
 check("gh_json: a real error is not retried", len(seq), 1)
 
-# fold.py merges main in ONE shared worktree: two chains folding at once collided (replay #954 + #790, 00:43, 4 threads)
+# fold.py uses a PR-specific worktree and lock (replay #954 + #790, 00:43, 4 threads)
 import fcntl
 g4 = importlib.machinery.SourceFileLoader("pc4", str(src)).load_module()
 held = []
