@@ -42,4 +42,10 @@ assert rejected.returncode != 0 and "F401" in rejected.stderr, rejected.stderr
 git("add", "sample.py")
 accepted = git("commit", "-m", "clean")
 assert accepted.returncode == 0, accepted.stderr
-print("test_ruff_precommit: PASS (new F401 rejected; clean commit accepted)")
+
+(tmp / "sample.py").write_text("import os\nprint('staged bad')\n")
+git("add", "sample.py")
+(tmp / "sample.py").write_text("print('clean worktree')\n")
+concealed = git("commit", "-m", "staged violation differs from worktree", check=False)
+assert concealed.returncode != 0 and "F401" in concealed.stderr, concealed.stderr
+print("test_ruff_precommit: PASS (new F401 rejected; clean commit accepted; staged blob checked)")
