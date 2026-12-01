@@ -121,18 +121,22 @@ pc.release(70)
 claim_dir = pc.CLAIMS / "701"
 claim_dir.mkdir(parents=True)
 (claim_dir / "pid").write_text("999999999")
-gate, ready = TMP / "go", [TMP / "ready-0", TMP / "ready-1"]
+gate, release_claims = TMP / "go", TMP / "release-claims"
+ready = [TMP / "ready-0", TMP / "ready-1"]
 claim_code = (
     "import importlib.machinery,importlib.util,os,pathlib,sys,time; "
     f"root=pathlib.Path({str(ROOT)!r}); work=pathlib.Path({str(pc.WORK)!r}); "
-    f"gate=pathlib.Path({str(gate)!r}); ready=pathlib.Path(sys.argv[1]); "
+    f"gate=pathlib.Path({str(gate)!r}); release=pathlib.Path({str(release_claims)!r}); "
+    "ready=pathlib.Path(sys.argv[1]); "
     "os.environ.update(PR_CHAIN_CONFIG=str(root/'chain/tests/test-config.toml'), KIT_WORK=str(work), "
     f"PR_CHAIN_WT_ROOT={str(pc.WT_ROOT)!r}); sys.path.insert(0,str(root/'chain')); "
     "l=importlib.machinery.SourceFileLoader('claimpc',str(root/'bin/pr-chain')); "
     "m=importlib.util.module_from_spec(importlib.util.spec_from_loader('claimpc',l)); l.exec_module(m); "
     "ready.write_text('1'); "
     "exec(\"while not gate.exists(): time.sleep(.005)\"); "
-    "print(int(m.claim(701)))"
+    "claimed=int(m.claim(701)); ready.with_suffix('.result').write_text(str(claimed)); "
+    "print(claimed,flush=True); "
+    "exec(\"while not release.exists(): time.sleep(.005)\")"
 )
 child_env = dict(os.environ, HOME="/home/almazan/pr-chain/pr-chain-kit/work/scratch-home")
 workers = [subprocess.Popen([sys.executable, "-c", claim_code, str(p)], stdout=subprocess.PIPE,
@@ -142,7 +146,14 @@ while not all(p.exists() for p in ready) and time.monotonic() < deadline:
     time.sleep(.01)
 assert all(p.exists() for p in ready), "claimers did not reach barrier"
 gate.write_text("go")
+claim_results = [p.with_suffix(".result") for p in ready]
+deadline = time.monotonic() + 5
+while not all(p.exists() for p in claim_results) and time.monotonic() < deadline:
+    time.sleep(.01)
+finished = all(p.exists() for p in claim_results)
+release_claims.write_text("go")
 outputs = [w.communicate(timeout=10) for w in workers]
+assert finished, outputs
 assert all(w.returncode == 0 for w in workers), outputs
 assert sorted(int(out.strip()) for out, _ in outputs) == [0, 1], outputs
 pc.release(701)
