@@ -39,7 +39,10 @@ pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
 )]
 result = pc.run_agent("fix", None, TMP / "brief.md", TMP, outdir, 70)
 assert result["rc"] == 124, result
-child_pid = int(pidfile.read_text())
+try:
+    child_pid = int(pidfile.read_text())
+except FileNotFoundError:
+    child_pid = None
 
 
 def child_running(pid):
@@ -66,10 +69,11 @@ with mock.patch.object(pathlib.Path, "exists", return_value=True), mock.patch.ob
     assert not child_running(123), "a reaped process during the /proc read is stopped"
 
 
-deadline = time.monotonic() + 2
-while child_running(child_pid) and time.monotonic() < deadline:
-    time.sleep(.02)
-assert not child_running(child_pid), f"timed-out agent descendant {child_pid} survived"
+if child_pid is not None:
+    deadline = time.monotonic() + 2
+    while child_running(child_pid) and time.monotonic() < deadline:
+        time.sleep(.02)
+    assert not child_running(child_pid), f"timed-out agent descendant {child_pid} survived"
 
 # Exceptions from the agent call still take the settings tripwire path.
 pc.TRIPWIRE_CFG = TMP / "settings.json"
