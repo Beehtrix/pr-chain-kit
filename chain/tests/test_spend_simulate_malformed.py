@@ -35,5 +35,16 @@ def test_non_finite_metric_is_not_usable(tmp_path):
     assert result["totals"]["tokens"] is None
 
 
+def test_sandbox_launch_failures_do_not_support_elapsed_time(tmp_path):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = [
+        {"stage": "agent", "role": role, "rc": 125, "secs": 0, "sandbox_error": "runner unavailable"}
+        for role in ("build", "review", "fix", "gate") for _ in range(3)
+    ]
+    ledger.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+    result = estimate([12], ledger, {})
+    assert result["totals"]["secs"] is None
+
+
 if __name__ == "__main__":  # CI runs every test file as a script
     raise SystemExit(pytest.main([__file__, "-q", "-p", "no:cacheprovider"]))
