@@ -49,7 +49,10 @@ pidfile = TMP / "child.pid"
 outdir = TMP / "agent"
 pc.runner = lambda model: ("stub", "stub")
 pc.AGENT_TIMEOUT = 1.0
+startup_delay = float(os.environ.get("PR_CHAIN_TEST_CHILD_DELAY", "0"))
+ready_timeout = float(os.environ.get("PR_CHAIN_TEST_READY_TIMEOUT", "30"))
 child_code = ("import os,signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); "
+              f"time.sleep({startup_delay!r}); "
               f"open({str(pidfile) + '.tmp'!r},'w').write(str(os.getpid())); "
               f"os.replace({str(pidfile) + '.tmp'!r},{str(pidfile)!r}); time.sleep(60)")
 pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
@@ -58,7 +61,7 @@ pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
 real_popen = subprocess.Popen
 def ready_popen(*args, **kwargs):
     proc = real_popen(*args, **kwargs)
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + ready_timeout
     while not pidfile.exists() and time.monotonic() < deadline and proc.poll() is None:
         time.sleep(.01)
     if not pidfile.exists():
