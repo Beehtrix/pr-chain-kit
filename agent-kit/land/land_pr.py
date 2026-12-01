@@ -101,7 +101,7 @@ required = required_checks(s)
 missing = not_passing(s, required)
 if missing:
     sys.exit(f"STOP: required checks not green on {head[:8]}: {missing}")
-reported_optional = set()
+reported_optional = {}
 report_optional_red(s, required, reported_optional)
 ci_runs = {c.get("name") or c.get("context"): c.get("detailsUrl") or c.get("targetUrl")
            for c in s["statusCheckRollup"] if (c.get("name") or c.get("context")) in required}
@@ -141,7 +141,8 @@ def record(**row):
 
 
 if APPROVE_ONLY:
-    record(base=s.get("baseRefOid"), state=s["state"], approve_only=True)
+    record(base=s.get("baseRefOid"), state=s["state"], approve_only=True,
+           optional_red_checks=reported_optional)
     sys.exit(0)
 time.sleep(int(os.environ.get("LAND_PAUSE", "0")))  # gives the dry-run bot time to log its decision
 ready_at = time.time()
@@ -202,4 +203,5 @@ if s["state"] == "OPEN" and s["headRefOid"] == head:
 s = state()
 merge = (s.get("mergeCommit") or {}).get("oid")
 print(f"#{number} {s['state']} by {(s.get('mergedBy') or {}).get('login')} merge commit {merge}")
-record(base=s.get("baseRefOid"), state=s["state"], merge_commit=merge)
+record(base=s.get("baseRefOid"), state=s["state"], merge_commit=merge,
+       optional_red_checks=reported_optional)
