@@ -38,6 +38,15 @@ d, a = os.environ["FAKE_GH"], sys.argv[1:]
 open(d + "/calls.jsonl", "a").write(json.dumps(a) + "\n")
 if a[:3] == ["auth", "token", "--user"]:
     print("token")
+elif a[0] == "api" and "/rules/branches/" in a[1]:
+    world = json.load(open(d + "/world.json"))
+    rules = [] if world["classic_required"] else [{"type": "required_status_checks", "parameters": {
+        "required_status_checks": [{"context": "ci/tests", "app_id": None}]}}]
+    print(json.dumps(rules))
+elif a[0] == "api" and "/protection/required_status_checks" in a[1]:
+    world = json.load(open(d + "/world.json"))
+    contexts = ["ci/tests"] if world["classic_required"] else []
+    print(json.dumps({"contexts": contexts, "checks": []}))
 elif a[0] == "api" and a[1].startswith("repos/"):
     print(json.dumps([{"type": "required_status_checks", "parameters": {
         "required_status_checks": [{"context": "ci/tests", "app_id": None}]}}]))
@@ -60,8 +69,9 @@ else:
 '''
 
 
-def land(required_red=False, required_result="SUCCESS"):
-    fake = tmp / ("required-red" if required_red else "required-" + required_result.lower())
+def land(required_red=False, required_result="SUCCESS", classic_required=False, approve_only=False):
+    mode = "classic-required" if classic_required else "required-red" if required_red else "required-" + required_result.lower()
+    fake = tmp / mode
     fake.mkdir(exist_ok=True)
     gh = fake / "gh"
     gh.write_text(fake_gh)
@@ -69,6 +79,7 @@ def land(required_red=False, required_result="SUCCESS"):
     (fake / "world.json").write_text(json.dumps({
         "required_red": required_red,
         "required_result": required_result,
+        "classic_required": classic_required,
         "pr": {
             "state": "OPEN", "isDraft": False, "author": {"login": "contributor"},
             "headRefOid": head, "baseRefOid": base, "baseRefName": "main",
@@ -87,9 +98,11 @@ def land(required_red=False, required_result="SUCCESS"):
            if not k.startswith(("GH_", "GITHUB_", "KIT_", "PR_CHAIN_", "LAND_"))}
     env.update(PATH=f"{fake}{os.pathsep}{os.environ['PATH']}", FAKE_GH=str(fake), KIT_REPO="owner/name",
                KIT_MERGER="bot", KIT_CHECKS="ci/tests", KIT_WORK=str(work), LAND_PAUSE="0")
-    p = subprocess.run([sys.executable, "-B", "-c", clock_shim,
-                        str(root / "agent-kit/land/land_pr.py"), "1", head, "reviewer", head, "rev"],
-                       check=False, capture_output=True, text=True, env=env, timeout=60)
+    args = [sys.executable, "-B", "-c", clock_shim,
+            str(root / "agent-kit/land/land_pr.py"), "1", head, "reviewer", head, "rev"]
+    if approve_only:
+        args.append("--approve-only")
+    p = subprocess.run(args, check=False, capture_output=True, text=True, env=env, timeout=60)
     calls = [json.loads(line) for line in (fake / "calls.jsonl").read_text().splitlines()]
     log = work / "landings.jsonl"
     rows = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
@@ -111,6 +124,13 @@ check("required FAILURE stops before approval or merge", (rc != 0, merged,
 for result in ("SKIPPED", "NEUTRAL"):
     rc, out, calls, merged, rows = land(required_result=result)
     check(f"required {result} is not treated as red", (rc, merged), (0, True))
+
+rc, out, calls, merged, rows = land(required_red=True, classic_required=True, approve_only=True)
+protection_read = any(call[0] == "api" and "/protection/required_status_checks" in call[1] for call in calls)
+approval_post = any(call[:2] == ["api", "-X"] and "POST" in call
+                    and any(arg.endswith("/reviews") for arg in call) for call in calls)
+check("classic required FAILURE blocks before approval", (rc != 0, protection_read, approval_post),
+      (True, True, False))
 
 print("\nFAILED: " + ", ".join(fails) if fails else "\nall issue #105 checks passed")
 sys.exit(1 if fails else 0)
