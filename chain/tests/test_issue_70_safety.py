@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import signal
 import shutil
 import subprocess
 import sys
@@ -47,14 +48,31 @@ assert pc.LIM["agent_timeout_minutes"] == 60, pc.LIM["agent_timeout_minutes"]
 pidfile = TMP / "child.pid"
 outdir = TMP / "agent"
 pc.runner = lambda model: ("stub", "stub")
-# Leave startup headroom for a slow child to write its PID before timeout handling reads it.
-pc.AGENT_TIMEOUT = 5.0
+pc.AGENT_TIMEOUT = 1.0
+child_code = ("import os,signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); "
+              f"open({str(pidfile) + '.tmp'!r},'w').write(str(os.getpid())); "
+              f"os.replace({str(pidfile) + '.tmp'!r},{str(pidfile)!r}); time.sleep(60)")
 pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
-    "import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c',"
-    "'import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(60)']); "
-    f"open({str(pidfile)!r},'w').write(str(p.pid)); time.sleep(60)"
+    f"import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',{child_code!r}]); time.sleep(60)"
 )]
-result = pc.run_agent("fix", None, TMP / "brief.md", TMP, outdir, 70)
+real_popen = subprocess.Popen
+def ready_popen(*args, **kwargs):
+    proc = real_popen(*args, **kwargs)
+    deadline = time.monotonic() + 30
+    while not pidfile.exists() and time.monotonic() < deadline and proc.poll() is None:
+        time.sleep(.01)
+    if not pidfile.exists():
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+        raise AssertionError("agent descendant did not reach readiness")
+    return proc
+
+# Start the timeout only after the descendant has installed its SIGTERM handler.
+with mock.patch.object(pc.subprocess, "Popen", side_effect=ready_popen):
+    result = pc.run_agent("fix", None, TMP / "brief.md", TMP, outdir, 70)
 assert result["rc"] == 124, result
 child_pid = int(pidfile.read_text())
 
