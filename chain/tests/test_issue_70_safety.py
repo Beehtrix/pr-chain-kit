@@ -31,14 +31,6 @@ def child_running(pid):
     return True
 
 
-stat_path = pathlib.Path("/proc/123/stat")
-exists = pathlib.Path.exists
-for error in (FileNotFoundError, ProcessLookupError):
-    with mock.patch.object(pathlib.Path, "exists", lambda path: True if path == stat_path else exists(path)), \
-            mock.patch.object(pathlib.Path, "read_text", side_effect=error), \
-            mock.patch.object(os, "kill", side_effect=ProcessLookupError):
-        assert not child_running(123)
-
 os.environ.update(PR_CHAIN_CONFIG=str(ROOT / "chain/tests/test-config.toml"), KIT_WORK=str(TMP / "work"),
                   PR_CHAIN_WT_ROOT=str(TMP / "wt"))
 sys.dont_write_bytecode = True
@@ -64,6 +56,18 @@ pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
 result = pc.run_agent("fix", None, TMP / "brief.md", TMP, outdir, 70)
 assert result["rc"] == 124, result
 child_pid = int(pidfile.read_text())
+
+# If /proc disappears between exists() and read_text(), check whether the PID is still alive.
+stat_path = pathlib.Path("/proc/123/stat")
+exists = pathlib.Path.exists
+for error in (FileNotFoundError, ProcessLookupError):
+    with mock.patch.object(pathlib.Path, "exists", lambda path: True if path == stat_path else exists(path)), \
+            mock.patch.object(pathlib.Path, "read_text", side_effect=error), \
+            mock.patch.object(os, "kill", side_effect=ProcessLookupError) as pid_check:
+        assert not child_running(123), f"{error.__name__} for a vanished /proc entry should fall back to a PID check"
+        pid_check.assert_called_once_with(123, 0)
+
+
 deadline = time.monotonic() + 2
 while child_running(child_pid) and time.monotonic() < deadline:
     time.sleep(.02)
