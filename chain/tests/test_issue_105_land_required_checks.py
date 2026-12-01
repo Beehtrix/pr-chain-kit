@@ -91,21 +91,25 @@ def land(required_red=False, required_result="SUCCESS"):
                         str(root / "agent-kit/land/land_pr.py"), "1", head, "reviewer", head, "rev"],
                        check=False, capture_output=True, text=True, env=env, timeout=60)
     calls = [json.loads(line) for line in (fake / "calls.jsonl").read_text().splitlines()]
-    return p.returncode, p.stdout + p.stderr, calls, (fake / "merged").exists()
+    log = work / "landings.jsonl"
+    rows = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+    return p.returncode, p.stdout + p.stderr, calls, (fake / "merged").exists(), rows
 
 
-rc, out, calls, merged = land()
+rc, out, calls, merged, rows = land()
 check("optional FAILURE with required SUCCESS lands", (rc, merged), (0, True))
 check("optional red and skipped/neutral checks are not reported as required red", "not green: {'import-smoke'" in out, False)
 check("optional FAILURE is reported in the land output for the ledger",
       "non-required checks red (not blocking): {'import-smoke': 'FAILURE'}" in out, True)
+check("optional FAILURE is persisted in the landing ledger", rows[-1].get("optional_red_checks"),
+      {"import-smoke": "FAILURE"})
 
-rc, out, calls, merged = land(required_red=True)
+rc, out, calls, merged, rows = land(required_red=True)
 check("required FAILURE stops before approval or merge", (rc != 0, merged,
       any(call[:2] == ["pr", "review"] for call in calls)), (True, False, False))
 
 for result in ("SKIPPED", "NEUTRAL"):
-    rc, out, calls, merged = land(required_result=result)
+    rc, out, calls, merged, rows = land(required_result=result)
     check(f"required {result} is not treated as red", (rc, merged), (0, True))
 
 print("\nFAILED: " + ", ".join(fails) if fails else "\nall issue #105 checks passed")
