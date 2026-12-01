@@ -35,28 +35,32 @@ def staged_findings(root, command):
             if match:
                 start, count = int(match.group(1)), int(match.group(2) or 1)
                 spans[current].append((start, start + count - 1))
-    files = [str(Path(root, name)) for name in spans]
-    if not files:
-        return []
-    result = subprocess.run(
-        [*command, "check", "--output-format", "json", *files],
-        cwd=root, capture_output=True, text=True, check=False,
-    )
-    if result.returncode not in (0, 1):
-        return ["Ruff could not run: " + (result.stderr or result.stdout).strip()]
-    if result.returncode == 1 and not result.stdout.strip():
-        detail = (result.stderr or "exit status 1 without JSON output").strip()
-        return ["Ruff could not run: " + detail]
-    try:
-        findings = json.loads(result.stdout or "[]")
-    except ValueError:
-        return ["Ruff output unreadable: " + (result.stdout or result.stderr).strip()]
     bad = []
-    for finding in findings:
-        name = Path(finding["filename"]).resolve().relative_to(Path(root).resolve()).as_posix()
-        row = (finding.get("location") or {}).get("row", 0)
-        if any(start <= row <= end for start, end in spans.get(name, [])):
-            bad.append(f"{name}:{row} {finding.get('code')} {finding.get('message')}")
+    for name, line_spans in spans.items():
+        staged = subprocess.run(
+            ["git", "show", f":{name}"], cwd=root,
+            capture_output=True, text=True, check=False,
+        )
+        if staged.returncode:
+            detail = (staged.stderr or staged.stdout).strip()
+            return [f"Could not read staged file {name}: {detail}"]
+        result = subprocess.run(
+            [*command, "check", "--output-format", "json", "--stdin-filename", name, "-"],
+            cwd=root, input=staged.stdout, capture_output=True, text=True, check=False,
+        )
+        if result.returncode not in (0, 1):
+            return ["Ruff could not run: " + (result.stderr or result.stdout).strip()]
+        if result.returncode == 1 and not result.stdout.strip():
+            detail = (result.stderr or "exit status 1 without JSON output").strip()
+            return ["Ruff could not run: " + detail]
+        try:
+            findings = json.loads(result.stdout or "[]")
+        except ValueError:
+            return ["Ruff output unreadable: " + (result.stdout or result.stderr).strip()]
+        for finding in findings:
+            row = (finding.get("location") or {}).get("row", 0)
+            if any(start <= row <= end for start, end in line_spans):
+                bad.append(f"{name}:{row} {finding.get('code')} {finding.get('message')}")
     return bad
 
 
