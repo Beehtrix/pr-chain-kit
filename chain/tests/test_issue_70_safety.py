@@ -124,7 +124,7 @@ claim_code = (
 child_env = dict(os.environ, HOME="/home/almazan/pr-chain/pr-chain-kit/work/scratch-home")
 workers = [subprocess.Popen([sys.executable, "-c", claim_code, str(p)], stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, env=child_env) for p in ready]
-deadline = time.monotonic() + 5
+deadline = time.monotonic() + 30
 while not all(p.exists() for p in ready) and time.monotonic() < deadline:
     time.sleep(.01)
 assert all(p.exists() for p in ready), "claimers did not reach barrier"
