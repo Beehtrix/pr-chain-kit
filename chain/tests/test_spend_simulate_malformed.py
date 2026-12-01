@@ -35,6 +35,18 @@ def test_non_finite_metric_is_not_usable(tmp_path):
     assert result["totals"]["tokens"] is None
 
 
+@pytest.mark.parametrize(
+    ("key", "issue_numbers"),
+    (("tokens", [12, 13]), ("cost", [12]), ("secs", [12, 13])),
+)
+def test_finite_metric_that_overflows_during_scaling_is_unknown(tmp_path, key, issue_numbers):
+    ledger = tmp_path / "ledger.jsonl"
+    rows = [{"stage": "agent", "role": "build", key: 1e308} for _ in range(3)]
+    ledger.write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+    result = estimate(issue_numbers, ledger, {}, review_rounds=1)
+    assert result["totals"][key] is None
+
+
 def test_sandbox_launch_failures_do_not_support_elapsed_time(tmp_path):
     ledger = tmp_path / "ledger.jsonl"
     rows = [
