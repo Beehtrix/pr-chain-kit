@@ -371,35 +371,39 @@ def project_rows(rows):
     fixes = set()
     agents = []
     for row in rows:
-        pr = row.get("pr")
-        if isinstance(pr, bool) or not isinstance(pr, (int, str)):
-            pr = None
+        raw_pr = row.get("pr")
+        pr = _pr(raw_pr)
+        key = pr if pr is not None else raw_pr if isinstance(raw_pr, str) else None
         issue = row.get("issue")
         if row.get("stage") == "build" and isinstance(issue, int) and not isinstance(issue, bool):
-            if isinstance(pr, int) and not isinstance(pr, bool):
+            if pr is not None:
                 issues_by_pr[pr] = issue
-        elif isinstance(pr, str) and pr.startswith("i") and pr[1:].isdigit():
-            issues_by_pr[pr] = int(pr[1:])
-        if row.get("stage") == "end" and isinstance(pr, int) and not isinstance(pr, bool):
+            elif isinstance(raw_pr, str) and raw_pr.startswith("i") and raw_pr[1:].isdigit():
+                issues_by_pr[raw_pr] = issue
+        elif isinstance(raw_pr, str) and raw_pr.startswith("i") and raw_pr[1:].isdigit():
+            issues_by_pr[raw_pr] = int(raw_pr[1:])
+        if row.get("stage") == "end" and pr is not None:
             outcomes[pr] = row.get("status") if isinstance(row.get("status"), str) else "unknown"
         if row.get("stage") == "verdict" and row.get("kind") == "review" and row.get("verdict") == "FAIL":
-            review_fails.add(pr)
+            review_fails.add(key)
         if row.get("stage") in ("fix", "ui-fix", "land-fix"):
-            fixes.add(pr)
+            fixes.add(key)
         if row.get("stage") == "agent":
             agents.append(row)
     result = []
     for row in agents:
-        pr = row.get("pr")
+        raw_pr = row.get("pr")
+        pr = _pr(raw_pr)
+        key = pr if pr is not None else raw_pr if isinstance(raw_pr, str) else None
         actual_cost = row.get("cost")
         secs = row.get("secs")
         result.append({
-            "issue": issues_by_pr.get(pr, "unknown"), "pr": pr if isinstance(pr, int) and not isinstance(pr, bool) else "unknown",
+            "issue": issues_by_pr.get(key, "unknown"), "pr": pr if pr is not None else "unknown",
             "size": "unknown", "model": row.get("model") or "unknown", "role": row.get("role") or "unknown",
             "effort_actual_seconds": secs if valid_number(secs) else "unknown",
             "effort_estimate_seconds": "unknown", "cost_actual_usd": actual_cost if valid_number(actual_cost) else "unknown",
             "cost_estimate_usd": "unknown", "cost_status": "known" if valid_number(actual_cost) else "unknown",
-            "outcome": outcomes.get(pr, "unknown"), "rework": "true" if pr in review_fails or pr in fixes else "false",
+            "outcome": outcomes.get(pr, "unknown"), "rework": "true" if key in review_fails or key in fixes else "false",
         })
     return result
 
