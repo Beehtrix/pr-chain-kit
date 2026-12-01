@@ -1,5 +1,7 @@
 """Each PR fold owns its lock and worktree, so another PR can fold alongside it."""
 import importlib.machinery
+import concurrent.futures
+import threading
 import importlib.util
 import os
 import pathlib
@@ -22,10 +24,12 @@ loader.exec_module(pc)
 pc.kit = types.SimpleNamespace(TRAIN=tmp / "fold")
 locks = []
 fold_envs = []
+parallel = threading.Barrier(2)
 
 def sh(*cmd, **kwargs):
     if any("fold.py" in str(arg) for arg in cmd):
         fold_envs.append(kwargs.get("env", {}).get("KIT_TRAIN"))
+        parallel.wait(timeout=10)
     return types.SimpleNamespace(returncode=0, stdout="", stderr="")
 
 pc.sh = sh
@@ -47,11 +51,27 @@ def observe_flock(fd, operation):
 
 fcntl.flock = observe_flock
 try:
-    pc.fold(137, {"isCrossRepository": False, "headRefOid": "head"})
-    pc.fold(138, {"isCrossRepository": False, "headRefOid": "head"})
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        results = [pool.submit(pc.fold, pr, {"isCrossRepository": False, "headRefOid": "head"})
+                   for pr in (137, 138)]
+        [future.result(timeout=15) for future in results]
 finally:
     fcntl.flock = real_flock
 
 assert len(set(fold_envs)) == 2, f"different PRs used the same fold worktree: {fold_envs}"
 assert len(set(locks)) == 2, f"different PRs used the same fold lock: {locks}"
-print("PASS: concurrent PR folds use distinct locks and worktrees")
+# A dirty worktree is discarded and re-added before the next fold.
+train = pc.fold_worktree(139)
+train.mkdir(parents=True)
+(train / "leftover").write_text("dirty")
+recovery = []
+def recover_sh(*cmd, **kwargs):
+    recovery.append(cmd)
+    if cmd[:4] == ("git", "-C", str(train), "status"):
+        return types.SimpleNamespace(returncode=0, stdout="?? leftover\n", stderr="")
+    return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+pc.sh = recover_sh
+pc.heal_train(train)
+assert not train.exists(), "dirty fold worktree was not removed before rebuilding"
+assert any(cmd[:4] == ("git", "-C", str(pc.CHECKOUT), "worktree") and "add" in cmd for cmd in recovery), recovery
+print("PASS: concurrent folds use distinct locks and worktrees; dirty worktree recovery is isolated")
