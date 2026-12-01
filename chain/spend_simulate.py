@@ -45,10 +45,14 @@ def metric_range(rows, key, scale, factor):
     values = [v for v in values if usable_metric(v)]
     if len(values) < MIN_SAMPLES:
         return None
+    multiplier = 100 if key == "cost" else 1
+    low = min(values) * scale * factor * multiplier
+    high = max(values) * scale * factor * multiplier
+    if not math.isfinite(low) or not math.isfinite(high):
+        return None
     if key == "cost":
-        return (math.floor(min(values) * scale * factor * 100) / 100,
-                math.ceil(max(values) * scale * factor * 100) / 100)
-    return (math.floor(min(values) * scale * factor), math.ceil(max(values) * scale * factor))
+        return (math.floor(low) / 100, math.ceil(high) / 100)
+    return (math.floor(low), math.ceil(high))
 
 
 def estimate(issue_numbers, ledger, models, effort="medium", parallelism=1, review_rounds=2):
