@@ -1,13 +1,13 @@
 """Each PR fold owns its lock and worktree, so another PR can fold alongside it."""
-import importlib.machinery
 import concurrent.futures
-import threading
+import fcntl
+import importlib.machinery
 import importlib.util
 import os
 import pathlib
 import tempfile
+import threading
 import types
-import fcntl
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 tmp = pathlib.Path(tempfile.mkdtemp(prefix="issue-137-fold--"))
