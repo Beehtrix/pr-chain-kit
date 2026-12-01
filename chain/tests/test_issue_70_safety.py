@@ -56,10 +56,7 @@ pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
 )]
 result = pc.run_agent("fix", None, TMP / "brief.md", TMP, outdir, 70)
 assert result["rc"] == 124, result
-try:
-    child_pid = int(pidfile.read_text())
-except FileNotFoundError:
-    child_pid = None
+child_pid = int(pidfile.read_text())
 
 # If /proc disappears between exists() and read_text(), check whether the PID is still alive.
 stat_path = pathlib.Path("/proc/123/stat")
@@ -72,11 +69,10 @@ for error in (FileNotFoundError, ProcessLookupError):
         pid_check.assert_called_once_with(123, 0)
 
 
-if child_pid is not None:
-    deadline = time.monotonic() + 2
-    while child_running(child_pid) and time.monotonic() < deadline:
-        time.sleep(.02)
-    assert not child_running(child_pid), f"timed-out agent descendant {child_pid} survived"
+deadline = time.monotonic() + 2
+while child_running(child_pid) and time.monotonic() < deadline:
+    time.sleep(.02)
+assert not child_running(child_pid), f"timed-out agent descendant {child_pid} survived"
 
 # Exceptions from the agent call still take the settings tripwire path.
 pc.TRIPWIRE_CFG = TMP / "settings.json"
