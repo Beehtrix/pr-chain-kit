@@ -31,7 +31,8 @@ assert pc.LIM["agent_timeout_minutes"] == 60, pc.LIM["agent_timeout_minutes"]
 pidfile = TMP / "child.pid"
 outdir = TMP / "agent"
 pc.runner = lambda model: ("stub", "stub")
-pc.AGENT_TIMEOUT = 0.5
+# Leave time for a slow child startup before timeout handling reads its PID.
+pc.AGENT_TIMEOUT = 5.0
 pc.agent_cmd = lambda model, prompt, brief=None: [sys.executable, "-c", (
     "import subprocess,sys,time; p=subprocess.Popen([sys.executable,'-c',"
     "'import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(60)']); "
@@ -43,7 +44,10 @@ child_pid = int(pidfile.read_text())
 def child_running(pid):
     proc_stat = pathlib.Path(f"/proc/{pid}/stat")
     if proc_stat.exists():
-        return proc_stat.read_text().split(") ", 1)[1][0] != "Z"
+        try:
+            return proc_stat.read_text().split(") ", 1)[1][0] != "Z"
+        except FileNotFoundError:
+            return False
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
