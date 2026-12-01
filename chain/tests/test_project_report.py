@@ -56,3 +56,18 @@ def test_markdown_export_labels_all_unknown_group_spend_as_unknown():
 
     assert "- Issue #unknown: 1 agent runs; actual effort 4s; actual spend unknown; 1 unknown costs; estimates and size unknown" in result
     assert "- model-x / review: 1 runs; actual effort 4s; actual spend unknown; 1 unknown costs" in result
+
+
+def test_digit_string_pr_ids_keep_issue_outcome_and_rework_associations():
+    rows = report.project_rows([
+        {"pr": "70", "issue": 7, "stage": "build"},
+        {"pr": "70", "stage": "agent", "role": "review", "secs": 9, "cost": 0.5},
+        {"pr": "70", "stage": "verdict", "kind": "review", "verdict": "FAIL"},
+        {"pr": "70", "stage": "end", "status": "MERGED"},
+    ])
+
+    assert rows == [{
+        "issue": 7, "pr": 70, "size": "unknown", "model": "unknown", "role": "review",
+        "effort_actual_seconds": 9, "effort_estimate_seconds": "unknown", "cost_actual_usd": 0.5,
+        "cost_estimate_usd": "unknown", "cost_status": "known", "outcome": "MERGED", "rework": "true",
+    }]
