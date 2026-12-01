@@ -1134,6 +1134,8 @@ if a[:2] == ["auth", "token"]: print("tok")
 elif a[0] == "api" and "/rules/branches/" in a[1]:
     print(json.dumps([{{"type": "required_status_checks", "parameters": {{"required_status_checks":
         [{{"context": c}} for c in {REQUIRED!r}]}}}}]))
+elif a[0] == "api" and "/protection/required_status_checks" in a[1]:
+    print(json.dumps({{"contexts": [], "checks": []}}))
 elif a[:2] == ["pr", "view"]:
     pr = dict(w["pr"])
     if w["moves"] and os.path.exists(d + "/approved"): pr["headRefOid"] = "d" * 40
