@@ -110,6 +110,8 @@ The brief an agent actually got is `brief.md` in its round folder under `<work>/
 - Agents run the local check commands from the project field guide and paste each result line into their
   report. The script checks only: clean tree, no changelog edit (the `[changelog] forbidden` list), lint
   on added lines, and for builders a `[changelog] fragment_dir` fragment plus a test file — then pushes.
+- Build and fix worktrees install a Ruff pre-commit hook for staged added Python lines. The field guide
+  gives agents the exact command to run; the final gate also tries Ruff's safe fixes before rejecting findings.
 - Unrelated findings become issues, ranked: each distinct `Follow-up:` bullet is filed as its own issue
   with a `priority/p<N>` label; `pick_issue()` sorts by that label first, so the harmful ones build first.
 - Config-derived placeholders `render()` fills from `pr-chain.toml`: `{{ENV}}` (the `[agent] env`
@@ -154,6 +156,8 @@ pr-chain models               # effective model per stage and its source
 pr-chain report [--json]       # read-only effectiveness report from the ledger
 pr-chain simulate-spend 123 124 --build-model sonnet --review-model sonnet --fix-model sonnet --gate-model opus \
   --effort medium --parallelism 2 --review-rounds 2
+pr-chain report --export csv   # project spend, effort and outcome export
+pr-chain report --export markdown
 pr-chain clean 970            # remove leftover worktrees (never --force)
 pr-chain compare 74 --brief issue.md --command claude-sonnet-low --command claude-sonnet-medium --spend-limit 3
 pr-chain path                 # where the kit's own files live
@@ -168,6 +172,7 @@ retained worktrees with `git worktree remove` and branches with `git branch -d` 
 
 - `run <pr>` without `--land` stops at `READY`. `--dry-run` launches nothing.
 - The report excludes negative integer ledger IDs from PR totals; those rows are counted as non-PR keys.
+- Project exports use only ledger data. Missing cost, size, and effort estimates are labeled `unknown`; CSV is suitable for spreadsheets and Markdown is a readable summary.
 - `auto` takes the first free PR; with none it builds the first free issue into a DRAFT PR; with none it
   scouts. A `NO-BUILD` file in the work folder switches issue building off.
 - `simulate-spend` estimates a batch from local recorded agent runs. Model flags match exact ledger model names;
