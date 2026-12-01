@@ -52,18 +52,36 @@ def results(s):
 
 
 def required_checks(s):
-    """Required status contexts from the active branch rules that govern this PR's base."""
+    """Required status contexts from rulesets and classic protection for this PR's base."""
     branch = quote(s["baseRefName"], safe="")
     raw = gh(approver, "api", f"repos/{REPO}/rules/branches/{branch}")
     rules = json.loads(raw)
     if not isinstance(rules, list):
         sys.exit(f"STOP: required checks for base {s['baseRefName']} returned an invalid rules response")
-    return {
+    required = {
         check.get("context") or check.get("name")
         for rule in rules if rule.get("type") == "required_status_checks"
         for check in (rule.get("parameters") or {}).get("required_status_checks", [])
         if isinstance(check, dict) and (check.get("context") or check.get("name"))
     }
+    protection = gh(approver, "api", f"repos/{REPO}/branches/{branch}/protection/required_status_checks", check=False)
+    if protection.returncode and "HTTP 404" not in protection.stderr:
+        sys.exit(f"STOP: classic required checks for base {s['baseRefName']} failed: {protection.stderr[:300]}")
+    classic = json.loads(protection.stdout) if protection.returncode == 0 else {}
+    if not isinstance(classic, dict):
+        sys.exit(f"STOP: classic required checks for base {s['baseRefName']} returned an invalid response")
+    contexts = classic.get("contexts", [])
+    checks = classic.get("checks", [])
+    if (not isinstance(contexts, list) or any(not isinstance(context, str) or not context for context in contexts)
+            or not isinstance(checks, list) or any(not isinstance(check, dict) for check in checks)):
+        sys.exit(f"STOP: classic required checks for base {s['baseRefName']} returned an invalid response")
+    required.update(contexts)
+    for check in checks:
+        context = check.get("context") or check.get("name")
+        if not isinstance(context, str) or not context:
+            sys.exit(f"STOP: classic required checks for base {s['baseRefName']} returned an invalid response")
+        required.add(context)
+    return required
 
 
 def not_passing(s, required):
