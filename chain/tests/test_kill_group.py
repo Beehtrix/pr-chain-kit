@@ -12,7 +12,7 @@ import time
 
 root = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "chain"))
-import procs  # noqa: E402
+import procs
 
 fails = []
 def check(name, got, want):
