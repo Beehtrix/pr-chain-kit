@@ -54,6 +54,7 @@ def metric_range(rows, key, scale, factor):
 def estimate(issue_numbers, ledger, models, effort="medium", parallelism=1, review_rounds=2):
     if not issue_numbers or any(type(n) is not int or n <= 0 for n in issue_numbers):
         raise ValueError("provide one or more positive issue numbers")
+    issue_numbers = list(dict.fromkeys(issue_numbers))
     if effort not in EFFORT_SCALE:
         raise ValueError("effort must be low, medium, or high")
     if type(parallelism) is not int or not 1 <= parallelism <= 100:
