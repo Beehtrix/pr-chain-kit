@@ -9,7 +9,12 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "chain"))
-import config
+config = __import__("config")
+
+# The public CLI must reject invalid environment overrides before running a command.
+env = dict(os.environ, PR_CHAIN_CONFIG=str(ROOT / "chain/tests/test-config.toml"), CHAIN_AGENT_TIMEOUT="-2")
+result = subprocess.run([sys.executable, "-B", str(ROOT / "bin/pr-chain"), "models"], env=env, text=True, capture_output=True, check=False)
+assert result.returncode != 0 and "CHAIN_AGENT_TIMEOUT" in result.stderr, (result.returncode, result.stderr)
 
 for value in (-1, 0, 2):
     assert config.agent_limit(value, "test") == value
@@ -58,8 +63,4 @@ with tempfile.TemporaryDirectory() as tmp:
     finally:
         config.FLOW_FILE, config.CFG.limits = original_path, original_limits
 
-# The public CLI must reject invalid environment overrides before running a command.
-env = dict(os.environ, PR_CHAIN_CONFIG=str(ROOT / "chain/tests/test-config.toml"), CHAIN_AGENT_TIMEOUT="-2")
-result = subprocess.run([sys.executable, "-B", str(ROOT / "bin/pr-chain"), "models"], env=env, text=True, capture_output=True, check=False)
-assert result.returncode != 0 and "CHAIN_AGENT_TIMEOUT" in result.stderr, (result.returncode, result.stderr)
 print("agent limit checks passed")
